@@ -4,6 +4,7 @@ import br.edu.unipampa.usina.alarmes.Alarme;
 import br.edu.unipampa.usina.alarmes.AlarmeFacade;
 import br.edu.unipampa.usina.alarmes.AlarmeFactory;
 import br.edu.unipampa.usina.alarmes.AvaliadorFaixaSegura;
+import br.edu.unipampa.usina.alarmes.SeveridadeAlarme;
 import br.edu.unipampa.usina.auditorialogs.AuditoriaSubscriber;
 import br.edu.unipampa.usina.auditorialogs.RegistroAuditoria;
 import br.edu.unipampa.usina.controlereator.MedicaoReator;
@@ -70,14 +71,28 @@ public final class TestesMvp {
         exigir(historico.get(2).getValor() == 312.0, "CT-RF02-01: Ordem 3 incorreta.");
 
         // 3. CT-RF03-01: Avaliar limiar seguro (Strategy)
-        MedicaoRegistrada segura = new MedicaoRegistrada(Instant.now(), 1L, "TEMPERATURA", "Celsius", 300.0, 0.0, 350.0);
-        MedicaoRegistrada violada = new MedicaoRegistrada(Instant.now(), 1L, "TEMPERATURA", "Celsius", 380.0, 0.0, 350.0);
+        MedicaoRegistrada segura = new MedicaoRegistrada(
+            Instant.now(), 1L, "TEMPERATURA", "Celsius", 300.0, 0.0, 350.0, 20.0, 320.0
+        );
+        MedicaoRegistrada atencao = new MedicaoRegistrada(
+            Instant.now(), 1L, "TEMPERATURA", "Celsius", 325.0, 0.0, 350.0, 20.0, 320.0
+        );
+        MedicaoRegistrada violada = new MedicaoRegistrada(
+            Instant.now(), 1L, "TEMPERATURA", "Celsius", 380.0, 0.0, 350.0, 20.0, 320.0
+        );
         exigir(!avaliador.foraDaFaixaSegura(segura), "CT-RF03-01: Medicao segura deve retornar violado=false.");
         exigir(avaliador.foraDaFaixaSegura(violada), "CT-RF03-01: Medicao fora da faixa deve retornar violado=true.");
+        exigir(avaliador.avaliar(segura).isEmpty(), "CT-RF03-02: Medicao dentro da faixa de atencao nao gera alarme.");
+        exigir(avaliador.avaliar(atencao).orElseThrow() == SeveridadeAlarme.ATENCAO,
+            "CT-RF03-03: Medicao fora da faixa de atencao recebe severidade ATENCAO.");
+        exigir(avaliador.avaliar(violada).orElseThrow() == SeveridadeAlarme.CRITICA,
+            "CT-RF03-04: Medicao fora dos limites seguros recebe severidade CRITICA.");
 
         // 4. CT-RF04-01 & CT-RF05-01: Emitir alarme, notificar atores e registrar evento
         Alarme alarmeEmitido = alarmes.processarAvaliacao(violada, true);
         exigir(alarmeEmitido != null, "CT-RF04-01: Alarme deve ter sido gerado.");
+        exigir(alarmeEmitido.getSeveridade() == SeveridadeAlarme.CRITICA,
+            "CT-RF04-02: A severidade do alarme critico deve ser preservada na entidade.");
         exigir(alarmeEmitido.isRegistrado(), "CT-RF05-01: Alarme deve ter sido registrado.");
         exigir(alarmeEmitido.getDestinatarios().contains("Operador de Reator")
             && alarmeEmitido.getDestinatarios().contains("Supervisao Central"),
@@ -118,6 +133,15 @@ public final class TestesMvp {
         eventBus.assinar(ObservacaoRegistrada.class, evento -> observacaoRecebida.set(true));
         reator.receberLeitura(1L, 325.0); // Na faixa de observacao/atencao
         exigir(observacaoRecebida.get(), "UC01 Alt. 1: Observacao preventiva deve ser publicada sem alarme.");
+        Alarme alarmeAtencao = alarmes.consultarAlarmes().stream()
+            .filter(a -> a.getOrigem().valor() == 325.0)
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("Medicao na faixa de atencao deve emitir alarme."));
+        exigir(alarmeAtencao.getSeveridade() == SeveridadeAlarme.ATENCAO,
+            "CT-RF04-03: Alarme de observacao preserva a severidade ATENCAO.");
+        exigir(alarmeAtencao.getOrigem().atencaoMinima() == 20.0
+            && alarmeAtencao.getOrigem().atencaoMaxima() == 320.0,
+            "CT-RF03-05: Medicao publicada preserva os limites de atencao cadastrados no sensor.");
 
         // 7. UC01: Fluxo de Excecoes (Falha de Comunicacao com Sensor)
         AtomicBoolean falhaRecebida = new AtomicBoolean(false);

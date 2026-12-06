@@ -15,6 +15,7 @@ public final class Alarme {
 
     private final String id = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
     private final MedicaoRegistrada origem;
+    private SeveridadeAlarme severidade;
     private final Instant criadoEm = Instant.now();
     private List<String> destinatarios = List.of();
     private boolean emitido;
@@ -28,7 +29,15 @@ public final class Alarme {
     private Instant momentoSolucao;
 
     public Alarme(MedicaoRegistrada origem) {
+        this(origem, SeveridadeAlarme.CRITICA);
+    }
+
+    public Alarme(MedicaoRegistrada origem, SeveridadeAlarme severidade) {
         this.origem = origem;
+        if (severidade == null) {
+            throw new IllegalArgumentException("A severidade do alarme é obrigatória.");
+        }
+        this.severidade = severidade;
     }
 
     public void emitirAlerta(List<String> destinatarios) {
@@ -75,6 +84,18 @@ public final class Alarme {
 
     public MedicaoRegistrada getOrigem() {
         return origem;
+    }
+
+    public SeveridadeAlarme getSeveridade() {
+        return severidade;
+    }
+
+    public boolean elevarSeveridade(SeveridadeAlarme novaSeveridade) {
+        if (severidade == SeveridadeAlarme.ATENCAO && novaSeveridade == SeveridadeAlarme.CRITICA) {
+            severidade = novaSeveridade;
+            return true;
+        }
+        return false;
     }
 
     public Instant getCriadoEm() {

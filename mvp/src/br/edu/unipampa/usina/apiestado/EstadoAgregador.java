@@ -87,20 +87,25 @@ public final class EstadoAgregador implements IEventSubscriber {
             // Falha de comunicação mantém o reator em ATENÇÃO até o sensor voltar a reportar uma medição.
             reator(falha.reatorId()).sensoresEmAtencao.add(falha.sensorId());
         } else if (evento instanceof AlarmeEmitido emitido) {
-            totalAlarmes.incrementAndGet();
-            alarmes.put(emitido.alarmeId(), new AlarmeEstado(
-                emitido.alarmeId(),
-                emitido.reatorId(),
-                emitido.sensorId(),
-                emitido.severidade(),
-                emitido.mensagem(),
-                "ATIVO",
-                emitido.ocorridoEm(),
-                null,
-                null,
-                null,
-                null
-            ));
+            AlarmeEstado atual = alarmes.get(emitido.alarmeId());
+            if (atual == null) {
+                totalAlarmes.incrementAndGet();
+                alarmes.put(emitido.alarmeId(), new AlarmeEstado(
+                    emitido.alarmeId(),
+                    emitido.reatorId(),
+                    emitido.sensorId(),
+                    emitido.severidade(),
+                    emitido.mensagem(),
+                    "ATIVO",
+                    emitido.ocorridoEm(),
+                    null,
+                    null,
+                    null,
+                    null
+                ));
+            } else {
+                alarmes.put(emitido.alarmeId(), atual.comSeveridade(emitido.severidade(), emitido.mensagem()));
+            }
         } else if (evento instanceof AlarmeReconhecido reconhecido) {
             alarmes.computeIfPresent(
                 reconhecido.alarmeId(),
@@ -265,17 +270,21 @@ public final class EstadoAgregador implements IEventSubscriber {
         return StatusReator.ESTAVEL;
     }
 
-    /** Badge do T01: regra original, aplicada ao reator principal. */
+    /** Badge do T01: combina a severidade dos alarmes e as observações do reator principal. */
     private StatusReator calcularStatusPrincipal() {
         List<AlarmeEstado> doPrincipal = alarmes.values().stream()
             .filter(a -> EventoDominio.REATOR_PRINCIPAL.equals(a.reatorId()))
             .toList();
-        if (doPrincipal.stream().anyMatch(a -> "ATIVO".equals(a.status()))) {
+        if (doPrincipal.stream().anyMatch(a ->
+            "ATIVO".equals(a.status()) && "CRITICA".equals(a.severidade())
+        )) {
             return StatusReator.CRITICO;
         }
-        boolean reconhecidoPendente = doPrincipal.stream().anyMatch(a -> "RECONHECIDO".equals(a.status()));
+        boolean alarmePendente = doPrincipal.stream().anyMatch(a ->
+            "ATIVO".equals(a.status()) || "RECONHECIDO".equals(a.status())
+        );
         EstadoDoReator principal = reatores.get(EventoDominio.REATOR_PRINCIPAL);
         boolean observacaoPendente = principal != null && !principal.sensoresEmAtencao.isEmpty();
-        return reconhecidoPendente || observacaoPendente ? StatusReator.ATENCAO : StatusReator.ESTAVEL;
+        return alarmePendente || observacaoPendente ? StatusReator.ATENCAO : StatusReator.ESTAVEL;
     }
 }
