@@ -59,6 +59,8 @@ Um sensor fora da faixa segura mantém **um único alarme aberto**: novas leitur
 
 Todas as respostas (exceto erro de rota) devolvem o snapshot completo em JSON, para o front sempre re-sincronizar após uma ação. CORS liberado (`Access-Control-Allow-Origin: *`) para consumo local do Vite.
 
+Erros comuns a todas as rotas, tratados num ponto só pelo `RoteadorHttp` (#111): rota desconhecida → **404** `{"erro":"rota nao encontrada"}`; método errado numa rota conhecida → **405** `{"erro":"metodo nao suportado"}`; preflight `OPTIONS` → **204** com `Access-Control-Allow-Methods` listando os métodos daquela rota; falha inesperada no núcleo → **500** `{"erro":"falha interna ao tratar a requisicao"}`. Todas essas respostas também levam o CORS. Barra final no caminho é ignorada (`/api/estado/` = `/api/estado`).
+
 **Cenário num reator específico:** as rotas `/api/cenarios/*` e `/api/demo/anomalia` aceitam `?reator=R-0X`. Com o parâmetro, o cenário é aplicado naquele reator, o tempo real **não** é pausado e só a simulação daquele reator fica segurada por 20 s (`SimuladorReatores.SEGURAR_CENARIO_MS`), para o resultado aparecer antes de a próxima leitura simulada sobrescrevê-lo. Reator inexistente responde **404**. Sem o parâmetro, vale o comportamento original: R-01 e tempo real pausado.
 
 `/api/demo/anomalia` é somente um gatilho do roteiro acadêmico. Não representa uma operação disponível ao operador em produção.
@@ -330,6 +332,7 @@ O script compila e roda todos os suites em sequência, abortando no primeiro que
 | `TestesReatores` | 5 reatores: estado separado por reator, lâmpada verde/amarela/vermelha, alarme com reator de origem, série com teto de 60 pontos, campos do R-01 preservados, histórico com linha própria por reator (não mais isolado no R-01) e cenário via HTTP com `?reator=` (só o reator alvo muda, tempo real segue ligado, 404 para reator inexistente, sem parâmetro mantém o comportamento antigo) |
 | `TestesCadastroReatores` | Cadastro em banco (#96): carga inicial igual à V8, idempotência, reator desativado/alterado direto no banco, simulador partindo dos setpoints do banco, **sincronizador** (inclui, ajusta, retira e reativa reator sem reiniciar: simulador, rotas de cenário, painel e evento `CADASTRO_REATOR_ATUALIZADO`) e pico de radiação calculado da faixa cadastrada |
 | `TestesPushCritico` | Só `TIPOS_CRITICOS` vão por push para a Central; leitura normal e de observação ficam para o polling |
+| `TestesRoteadorHttp` | Roteador da API (#111): preflight e `Access-Control-Allow-Methods` por rota, 405, 404, barra final, 400/503 dos handlers, CSV da exportação, e o roteador sozinho (trecho capturado do caminho, exceção vira 500 e o servidor segue no ar) |
 
 ## 9. Cadastro de reatores (issue #96)
 
