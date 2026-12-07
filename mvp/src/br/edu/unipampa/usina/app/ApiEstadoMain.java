@@ -9,6 +9,7 @@ import br.edu.unipampa.usina.apiestado.EstadoAgregador;
 import br.edu.unipampa.usina.auditorialogs.AuditoriaSubscriber;
 import br.edu.unipampa.usina.auditorialogs.RegistroAuditoria;
 import br.edu.unipampa.usina.contingencia.FonteHttpContingencia;
+import br.edu.unipampa.usina.contingencia.OuvinteContingenciaBanco;
 import br.edu.unipampa.usina.contingencia.SincronizadorContingencia;
 import br.edu.unipampa.usina.controlereator.CadastroReatores;
 import br.edu.unipampa.usina.controlereator.ReatorFacade;
