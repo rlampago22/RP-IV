@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Issue #96 — cadastro de reatores pela tela Reatores (Administrador do Sistema). Grava nas mesmas
  * tabelas que o núcleo lê ({@code nucleo.reator} / {@code nucleo.sensor_reator}, migração V8); o
  * núcleo percebe a mudança em até 2 s ({@code SincronizadorCadastroReatores}) e inclui, ajusta ou
- * retira o reator sem reiniciar.
+ * desativa o reator sem reiniciar.
  *
  * <p>Não há exclusão: alarmes, histórico e auditoria apontam para o reator, então ele só sai de
  * operação ({@code ativo = false}). Cada alteração entra na trilha encadeada (RNF03) com quem fez;
@@ -126,7 +126,7 @@ public class CadastroReatoresService {
             throw new IllegalStateException(id + " não tem sensores cadastrados.");
         }
         jdbc.update("UPDATE nucleo.reator SET ativo = ? WHERE id = ?", ativo, id);
-        registrar(email, (ativo ? "REATOR_REATIVADO:" : "REATOR_RETIRADO:") + id);
+        registrar(email, (ativo ? "REATOR_REATIVADO:" : "REATOR_DESATIVADO:") + id);
         return buscar(id);
     }
 

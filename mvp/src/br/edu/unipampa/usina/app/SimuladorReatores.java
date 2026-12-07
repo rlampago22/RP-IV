@@ -28,7 +28,7 @@ import java.util.function.BooleanSupplier;
  * <p><b>Uma thread só:</b> os reatores dividem um agendador de thread única. Os ritmos continuam
  * independentes (cada um tem a sua agenda), mas as publicações no EventBus nunca acontecem ao
  * mesmo tempo, porque os assinantes (alarmes, histórico) não foram escritos para concorrência.
- * Pelo mesmo motivo, ajuste e retirada de reator (#96) rodam nessa thread.
+ * Pelo mesmo motivo, ajuste e desativação de reator (#96) rodam nessa thread.
  *
  * <p><b>Cadastro vivo (#96):</b> {@link #adicionar}, {@link #atualizar} e {@link #remover} mudam
  * o conjunto de reatores com o núcleo no ar — quem chama é o {@code SincronizadorCadastroReatores}.
@@ -128,8 +128,8 @@ public final class SimuladorReatores {
     }
 
     /**
-     * Reator retirado do cadastro. Roda na thread do simulador e só volta depois: quando o chamador
-     * publica a retirada, nenhuma leitura daquele reator está a caminho para "ressuscitá-lo" no painel.
+     * Reator desativado no cadastro. Roda na thread do simulador e só volta depois: quando o chamador
+     * publica a desativação, nenhuma leitura daquele reator está a caminho para "ressuscitá-lo" no painel.
      */
     public void remover(String reatorId) {
         ReatorSimulado reator = reatores.remove(reatorId);
@@ -204,7 +204,7 @@ public final class SimuladorReatores {
         try {
             agenda.schedule(() -> {
                 if (!reator.ativo) {
-                    return; // retirado do cadastro: a agenda dele termina aqui
+                    return; // desativado no cadastro: a agenda dele termina aqui
                 }
                 try {
                     if (ligado.getAsBoolean() && System.currentTimeMillis() >= reator.seguradoAte) {
@@ -232,7 +232,7 @@ public final class SimuladorReatores {
         final Deque<Double> picoRadiacao = new ArrayDeque<>();
         /** Lido pela thread do agendador, escrito pela thread HTTP. */
         volatile long seguradoAte;
-        /** Falso depois de retirado do cadastro: a agenda para no próximo tick. */
+        /** Falso depois de desativado no cadastro: a agenda para no próximo tick. */
         volatile boolean ativo = true;
 
         ReatorSimulado(ReatorFacade facade, Map<Long, Double> pontosDeOperacao) {
