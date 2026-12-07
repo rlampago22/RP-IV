@@ -7,13 +7,17 @@ import br.edu.unipampa.usina.apiestado.EncaminhadorEventosSpring;
 import br.edu.unipampa.usina.apiestado.EstadoAgregador;
 import br.edu.unipampa.usina.controlereator.ReatorFacade;
 import br.edu.unipampa.usina.controlereator.Sensor;
+import br.edu.unipampa.usina.infraestruturaeventos.AlarmeEmitido;
 import br.edu.unipampa.usina.infraestruturaeventos.EventBus;
+import br.edu.unipampa.usina.persistencia.ConexaoBanco;
 import com.sun.net.httpserver.HttpServer;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -37,6 +41,7 @@ public final class TestesPushCritico {
         System.out.println("================================================================================");
 
         classificacao();
+        origemDoPush();
         gatilhoPontaAPonta();
 
         System.out.println("\n[SUCESSO] Testes do push de leitura critica passaram com 100% de exito!");
@@ -53,6 +58,22 @@ public final class TestesPushCritico {
             "ALARME_RECONHECIDO", "ALARME_RESOLVIDO", "ACESSO_REGISTRADO"}) {
             exigir(!EncaminhadorEventosSpring.TIPOS_CRITICOS.contains(rotina), rotina + " deve ficar para o polling.");
         }
+        exigir(!EncaminhadorEventosSpring.isCritico(new AlarmeEmitido(
+                Instant.now(), "ALM-ATENCAO", 1L, "ATENCAO", "Alerta preventivo", List.of())),
+            "Alarme ATENCAO deve ficar para o polling.");
+        exigir(EncaminhadorEventosSpring.isCritico(new AlarmeEmitido(
+                Instant.now(), "ALM-CRITICO", 1L, "CRITICA", "Alerta critico", List.of())),
+            "Alarme CRITICA deve disparar push imediato.");
+    }
+
+    /** #108: no Postgres o push nasce no trigger do banco; no H2 continua no encaminhador Java. */
+    private static void origemDoPush() {
+        exigir(new ConexaoBanco("jdbc:postgresql://localhost:5432/usina", "u", "s").isPostgres(),
+            "Banco Postgres: push critico vem do trigger do banco.");
+        exigir(!ConexaoBanco.emMemoria("push").isPostgres(),
+            "H2 em memoria (testes): push critico continua no EncaminhadorEventosSpring.");
+        exigir(!new ConexaoBanco("jdbc:h2:file:./x;MODE=PostgreSQL", "sa", "").isPostgres(),
+            "H2 em modo PostgreSQL nao e Postgres: sem trigger, push pelo Java.");
     }
 
     private static void gatilhoPontaAPonta() throws IOException, InterruptedException {
@@ -92,6 +113,8 @@ public final class TestesPushCritico {
             exigir(push.startsWith("{\"tipo\":\"ALARME_EMITIDO\""), "O push deve ser do tipo ALARME_EMITIDO.");
             exigir(push.contains("\"reatorId\":\"R-02\"") && push.contains("\"ATIVO\""),
                 "O snapshot empurrado ja deve trazer o alarme ativo do R-02.");
+            exigir(push.contains("\"severidade\":\"CRITICA\""),
+                "A escalada de ATENCAO para CRITICA deve atualizar o mesmo alarme e disparar push.");
 
             // 3. A medição que gerou o alarme não gera um segundo push: só o alarme é empurrado.
             String extra = recebidos.poll(ESPERA_SILENCIO_MS, TimeUnit.MILLISECONDS);

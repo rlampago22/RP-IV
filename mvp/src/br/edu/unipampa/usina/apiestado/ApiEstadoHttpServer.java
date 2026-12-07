@@ -86,7 +86,7 @@ public final class ApiEstadoHttpServer {
         cenarios.registrarReatores(reatores, segurarSimulacao);
     }
 
-    /** Issue #96: o cadastro mudou com o núcleo no ar — cenário em reator retirado passa a dar 404. */
+    /** Issue #96: o cadastro mudou com o núcleo no ar — cenário em reator desativado passa a dar 404. */
     public void atualizarReatores(Map<String, ReatorFacade> reatores) {
         cenarios.atualizarReatores(reatores);
     }

@@ -93,7 +93,7 @@ final class CenarioHandler implements RecursoHttp {
 
     /**
      * Resolve o reator do cenário e prepara a simulação. Responde 404 e devolve {@code null} se o
-     * reator pedido não existe (ex.: retirado do cadastro com o núcleo no ar, #96).
+     * reator pedido não existe (ex.: desativado no cadastro com o núcleo no ar, #96).
      */
     private ReatorFacade alvoDoCenario(Requisicao requisicao) throws IOException {
         String reatorId = requisicao.parametro("reator");

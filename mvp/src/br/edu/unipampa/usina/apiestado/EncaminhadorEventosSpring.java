@@ -1,5 +1,7 @@
 package br.edu.unipampa.usina.apiestado;
 
+import br.edu.unipampa.usina.alarmes.SeveridadeAlarme;
+import br.edu.unipampa.usina.infraestruturaeventos.AlarmeEmitido;
 import br.edu.unipampa.usina.infraestruturaeventos.EventBus;
 import br.edu.unipampa.usina.infraestruturaeventos.EventoDominio;
 import br.edu.unipampa.usina.infraestruturaeventos.IEventSubscriber;
@@ -23,8 +25,13 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * <p><b>Issue #96 (Marco 2, pedido do professor em 16/11):</b> dado crítico vai por push imediato,
  * dado rotineiro continua por polling. Uma leitura fora da faixa segura vira {@code ALARME_EMITIDO}
  * (o {@code AlarmeFacade} avalia cada {@code MedicaoRegistrada}) e sai daqui sem esperar a próxima
- * consulta do front. Medição normal, observação, reconhecimento/resolução de alarme e acesso NÃO
- * são empurrados: o front busca {@code GET /api/estado} periodicamente.
+ * consulta do front. Medição normal, observação, alarmes {@code ATENCAO},
+ * reconhecimento/resolução e acesso NÃO são empurrados: o front busca
+ * {@code GET /api/estado} periodicamente.
+ *
+ * <p><b>Só no H2 (issue #108):</b> com banco Postgres, a origem do push é o trigger do banco
+ * ({@code V9__trigger_push_critico.sql} no backend, {@code pg_notify}) e o {@code ApiEstadoMain} não
+ * cria este assinante. No H2 não há trigger, então o push continua saindo daqui.
  *
  * <p>É mais um assinante global, como auditoria e histórico — quem publica o evento não
  * sabe que ele existe.
@@ -38,9 +45,8 @@ public final class EncaminhadorEventosSpring implements IEventSubscriber {
     private static final String DESTINO_PADRAO = "http://localhost:8081/api/eventos/publicar";
 
     /**
-     * Eventos que não podem esperar o próximo polling: leitura fora da faixa segura (alarme), sensor
-     * que parou de responder e protocolo de contingência (o alerta de tela cheia em todas as sessões,
-     * #99, depende de chegar na hora).
+     * Tipos de evento que podem exigir push imediato. {@code ALARME_EMITIDO} só dispara
+     * push quando sua severidade é {@code CRITICA}.
      */
     public static final Set<String> TIPOS_CRITICOS = Set.of(
         "ALARME_EMITIDO",
@@ -66,6 +72,9 @@ public final class EncaminhadorEventosSpring implements IEventSubscriber {
 
     /** Se o evento dispara push imediato; o resto chega ao front pelo polling de {@code /api/estado}. */
     public static boolean isCritico(EventoDominio evento) {
+        if (evento instanceof AlarmeEmitido alarme) {
+            return SeveridadeAlarme.CRITICA.name().equals(alarme.severidade());
+        }
         return evento != null && TIPOS_CRITICOS.contains(evento.tipo());
     }
 

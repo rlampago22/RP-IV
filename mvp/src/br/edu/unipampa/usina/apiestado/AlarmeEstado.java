@@ -32,4 +32,11 @@ public record AlarmeEstado(
             momento, responsavel
         );
     }
+
+    public AlarmeEstado comSeveridade(String severidade, String mensagem) {
+        return new AlarmeEstado(
+            id, reatorId, sensorId, severidade, mensagem, status, criadoEm, operador, solucao,
+            resolvidoEm, resolvidoPor
+        );
+    }
 }

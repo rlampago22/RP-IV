@@ -1,11 +1,7 @@
 package br.edu.unipampa.usina.eventos;
 
 import jakarta.servlet.http.HttpServletRequest;
-import java.io.IOException;
-import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CopyOnWriteArrayList;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -24,9 +20,12 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
  *       fica pendurada num {@link SseEmitter}. Exige sessão autenticada, ao contrário da
  *       API do núcleo na porta 8080.
  *   <li>{@code POST /api/eventos/publicar} — ponte interna: o processo do {@code mvp/}
- *       chama esta rota a cada evento do {@code EventBus}, e aqui o evento é espalhado
- *       para todos os emitters abertos.
+ *       chama esta rota a cada evento crítico do {@code EventBus}, e aqui o evento é espalhado
+ *       para todos os emitters abertos. No Postgres o núcleo não chama esta rota: quem dispara é
+ *       o trigger do banco, pelo {@link OuvinteGatilhoBanco} (#108).
  * </ul>
+ *
+ * <p>Os emitters e a distribuição ficam no {@link CanalSse}, compartilhado pelas duas origens.
  *
  * <p>O Spring não tem referência ao {@code EventBus}, que vive no outro processo — daí a
  * rota de publicação. Ela só aceita chamada de loopback, porque é um canal interno entre
@@ -36,19 +35,15 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 @RequestMapping("/api/eventos")
 public class EventoPushController {
 
-    /** Sem timeout: o fluxo fica aberto enquanto a aba estiver aberta. */
-    private static final long SEM_TIMEOUT = Long.MAX_VALUE;
+    private final CanalSse canal;
 
-    private final List<SseEmitter> inscritos = new CopyOnWriteArrayList<>();
+    public EventoPushController(CanalSse canal) {
+        this.canal = canal;
+    }
 
     @GetMapping
     public SseEmitter assinar() {
-        SseEmitter emissor = new SseEmitter(SEM_TIMEOUT);
-        inscritos.add(emissor);
-        emissor.onCompletion(() -> inscritos.remove(emissor));
-        emissor.onTimeout(() -> inscritos.remove(emissor));
-        emissor.onError(erro -> inscritos.remove(emissor));
-        return emissor;
+        return canal.assinar();
     }
 
     @PostMapping("/publicar")
@@ -61,21 +56,12 @@ public class EventoPushController {
         }
 
         String tipo = String.valueOf(corpo.getOrDefault("tipo", "snapshot"));
-        Object estado = corpo.get("estado");
-
-        for (SseEmitter emissor : inscritos) {
-            try {
-                emissor.send(SseEmitter.event().name(tipo).data(estado, MediaType.APPLICATION_JSON));
-            } catch (IOException | IllegalStateException desconectado) {
-                // aba fechada: tira da lista; o EventSource do navegador reconecta sozinho
-                inscritos.remove(emissor);
-            }
-        }
+        canal.distribuir(tipo, corpo.get("estado"));
         return ResponseEntity.accepted().build();
     }
 
     public int conectados() {
-        return inscritos.size();
+        return canal.conectados();
     }
 
     private static boolean veioDeLoopback(HttpServletRequest requisicao) {
