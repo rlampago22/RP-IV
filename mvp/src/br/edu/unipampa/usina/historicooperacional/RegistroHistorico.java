@@ -329,6 +329,13 @@ public final class RegistroHistorico implements AutoCloseable {
                     c.rollback(); // outro processo gravou primeiro; a tabela não está mais vazia
                     return 0;
                 }
+                if (banco.isPostgres()) {
+                    // #108: o trigger de push crítico (V9 do backend) ignora as linhas desta transação.
+                    // Histórico importado é passado, não leitura acontecendo agora; sem a marca, cada
+                    // linha antiga fora da faixa viraria um alerta em todas as telas. Local à
+                    // transação: some no commit. (Só Postgres: o H2 não tem set_config nem trigger.)
+                    sql.execute("SELECT set_config('usina.importacao_legado', 'on', true)");
+                }
             }
             for (SnapshotOperacional snapshot : snapshots) {
                 preencher(insert, snapshot);
