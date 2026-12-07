@@ -4,6 +4,7 @@ import {
   PERIODO_VAZIO,
   buscarDetalhe,
   buscarDias,
+  instanteDoDiaLocal,
 } from '../api/historico.js'
 
 /**
@@ -80,6 +81,23 @@ export function HistoricoProvider({ children }) {
     }
   }
 
+  /**
+   * Issue #115 — atalho "relatório de uma data": abre o dia inteiro (todos os operadores) sem passar
+   * pela lista de saídas. Cobre o dia que só tem registros no livro de turno, sem leitura gravada
+   * (que por isso não aparece como saída). `diaInteiro` avisa a tela que não há resumo de saída.
+   */
+  async function abrirDia(dia, reator = reatorAtivo) {
+    const inicio = instanteDoDiaLocal(dia, false)
+    const fim = instanteDoDiaLocal(dia, true)
+    if (!inicio || !fim) {
+      setErro('Escolha uma data.')
+      return
+    }
+    await abrirSaida({ dia, operador: '', primeiroRegistro: inicio, ultimoRegistro: fim, diaInteiro: true },
+      FAIXAS_VAZIAS, reator)
+    setRelatorioAberto(true)
+  }
+
   async function pesquisarDetalhe() {
     setCarregando(true)
     setErro(null)
@@ -123,6 +141,7 @@ export function HistoricoProvider({ children }) {
     pesquisarSaidas,
     limparPeriodo,
     abrirSaida,
+    abrirDia,
     pesquisarDetalhe,
     limparFaixas,
     voltarParaSaidas,
