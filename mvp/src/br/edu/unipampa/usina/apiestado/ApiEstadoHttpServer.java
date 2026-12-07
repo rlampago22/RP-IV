@@ -23,6 +23,8 @@ import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -52,6 +54,13 @@ public final class ApiEstadoHttpServer {
     private volatile Map<String, ReatorFacade> reatoresPorId;
     private volatile Consumer<String> segurarSimulacao = reatorId -> { };
     private HttpServer server;
+    /** Issue #115 — confirma a sessão da Central; nulo deixa {@code /api/turno/sessao} em 503. */
+    private volatile ValidadorSessao validadorSessao;
+    /** Origem da tela autorizada a mandar o cookie de sessão (CORS com credenciais não aceita "*"). */
+    private volatile String origemTela = System.getProperty("usina.ui.origem",
+        System.getenv().getOrDefault("USINA_UI_ORIGEM", "http://localhost:5173"));
+    private static final Set<String> PAPEIS_DA_CENTRAL =
+        Set.of("OPERADOR_REATOR", "SUPERVISAO_CENTRAL", "ADMINISTRADOR_SISTEMA");
 
     public ApiEstadoHttpServer(
         EstadoAgregador estado,
@@ -101,6 +110,14 @@ public final class ApiEstadoHttpServer {
     }
 
     /** Issue #96: o cadastro mudou com o núcleo no ar — cenário em reator retirado passa a dar 404. */
+    /** Issue #115 — liga a validação de sessão do turno (ver {@link ValidadorSessao}). */
+    public void usarValidadorSessao(ValidadorSessao validador, String origemTela) {
+        this.validadorSessao = validador;
+        if (origemTela != null && !origemTela.isBlank()) {
+            this.origemTela = origemTela;
+        }
+    }
+
     public void atualizarReatores(Map<String, ReatorFacade> reatores) {
         this.reatoresPorId = Map.copyOf(reatores);
     }
@@ -120,6 +137,7 @@ public final class ApiEstadoHttpServer {
         server.createContext("/api/historico/exportar", this::tratarExportarHistorico);
         server.createContext("/api/turno", this::tratarTurno);
         server.createContext("/api/turno/liberar", this::tratarLiberarTurno);
+        server.createContext("/api/turno/sessao", this::tratarTurnoSessao);
         server.setExecutor(null);
         server.start();
         System.out.println("[API ESTADO] Ouvindo em http://localhost:" + porta + "/api/estado");
@@ -519,6 +537,45 @@ public final class ApiEstadoHttpServer {
         responder(exchange, 200, turnoJson());
     }
 
+    /**
+     * Issue #115 — turno pela sessão da Central: o nome vem de {@code /api/auth/me}, não do
+     * pedido. A tela chama ao entrar e a cada 30 s (renovação; ver
+     * {@link OperadorDeServico#VALIDADE_SESSAO}). 401 sem sessão válida, 403 para perfil fora da
+     * operação, 503 se a Central não responder.
+     */
+    private void tratarTurnoSessao(HttpExchange exchange) throws IOException {
+        if (comCorsComCredenciais(exchange, "POST")) {
+            return;
+        }
+        if (!"POST".equalsIgnoreCase(exchange.getRequestMethod())) {
+            responder(exchange, 405, "{\"erro\":\"metodo nao suportado\"}");
+            return;
+        }
+        ValidadorSessao validador = validadorSessao;
+        if (validador == null) {
+            responder(exchange, 503, "{\"erro\":\"validacao de sessao nao configurada\"}");
+            return;
+        }
+        Optional<ValidadorSessao.Sessao> sessao;
+        try {
+            sessao = validador.validar(exchange.getRequestHeaders().getFirst("Cookie"));
+        } catch (IOException centralFora) {
+            responder(exchange, 503, "{\"erro\":" + jsonTexto("Central indisponivel: " + centralFora.getMessage()) + "}");
+            return;
+        }
+        if (sessao.isEmpty()) {
+            responder(exchange, 401, "{\"erro\":\"sessao da Central ausente ou expirada\"}");
+            return;
+        }
+        ValidadorSessao.Sessao dono = sessao.get();
+        if (dono.papeis().stream().noneMatch(PAPEIS_DA_CENTRAL::contains)) {
+            responder(exchange, 403, "{\"erro\":\"perfil sem turno na operacao\"}");
+            return;
+        }
+        operadorDeServico.identificar(dono.nome(), dono.papeis(), OperadorDeServico.Origem.SESSAO_VALIDADA);
+        responder(exchange, 200, turnoJson());
+    }
+
     private void tratarLiberarTurno(HttpExchange exchange) throws IOException {
         if (comCorsEPreflight(exchange, "POST")) {
             return;
@@ -642,6 +699,26 @@ public final class ApiEstadoHttpServer {
             .orElse("protocolo de contingencia");
         responder(exchange, 423, "{\"erro\":\"protocolo de contingencia ativo\",\"bloqueadoPor\":"
             + jsonTexto(motivo) + "}");
+    }
+
+    /**
+     * CORS para rota que recebe o cookie de sessão: com credenciais o navegador exige a origem
+     * exata (não "*"), então só a tela configurada é autorizada.
+     */
+    private boolean comCorsComCredenciais(HttpExchange exchange, String metodoPermitido) throws IOException {
+        String origem = exchange.getRequestHeaders().getFirst("Origin");
+        if (origem != null && origem.equals(origemTela)) {
+            exchange.getResponseHeaders().add("Access-Control-Allow-Origin", origem);
+            exchange.getResponseHeaders().add("Access-Control-Allow-Credentials", "true");
+            exchange.getResponseHeaders().add("Access-Control-Allow-Methods", metodoPermitido + ", OPTIONS");
+            exchange.getResponseHeaders().add("Access-Control-Allow-Headers", "Content-Type");
+        }
+        exchange.getResponseHeaders().add("Vary", "Origin");
+        if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+            exchange.sendResponseHeaders(204, -1);
+            return true;
+        }
+        return false;
     }
 
     private boolean comCorsEPreflight(HttpExchange exchange, String metodoPermitido) throws IOException {
