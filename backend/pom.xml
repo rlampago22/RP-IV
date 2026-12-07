@@ -47,7 +47,8 @@
     <dependency>
       <groupId>org.postgresql</groupId>
       <artifactId>postgresql</artifactId>
-      <scope>runtime</scope>
+      <!-- compile (não runtime): o OuvinteGatilhoBanco usa PGConnection para o LISTEN (#108) -->
+      <scope>compile</scope>
     </dependency>
     <dependency>
       <groupId>org.flywaydb</groupId>
