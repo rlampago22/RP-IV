@@ -176,33 +176,45 @@ componentes visuais não precisam conhecer polling, SSE ou a URL da API.
 
 ## 5. Candidatos a refatoração
 
-### `SistemaMvpUI.java` - migrar para MVC/MVP
+### `SistemaMvpUI.java` - migrar para MVC/MVP (feito na #112)
 
-O arquivo é citado na issue com aproximadamente 1.178 linhas; na revisão atual,
-ele tem 1.002 linhas conforme medição direta. Independentemente da diferença
-histórica de tamanho, ele concentra janela, paleta,
-componentes Swing, eventos, timer, regras de apresentação e acesso às fachadas.
-Parte dessa complexidade é visual, mas a página mistura coordenação da tela
-com criação dos controles e atualização deles.
+O arquivo era citado na issue com aproximadamente 1.178 linhas e chegou a 1.179
+na revisão de 06/12 (1.002 na revisão de 23/11). Concentrava janela, paleta,
+componentes Swing, eventos, timer, regras de apresentação e acesso às fachadas
+numa única classe.
 
-Migração recomendada:
+Refatoração aplicada (issue #112):
 
-- Manter `SistemaMvpUI` como classe fina que monta a `JFrame`.
-- Criar um `ControladorCentral` responsável por registrar ações dos botões,
-  iniciar/parar o timer e chamar `ReatorFacade`/`AlarmeFacade`.
-- Criar componentes Swing separados por responsabilidade:
-  painel do reator, cards de sensores, painel de alarmes e tabela de eventos.
-- Transformar o agregado mostrado pela tela em um modelo/estado atualizado pelos
-  eventos do `EventBus`.
+- **`SistemaMvpUI`** virou uma classe fina (265 linhas): monta a `JFrame`,
+  cria os painéis e liga seus callbacks ao controlador e entre si. Não guarda
+  mais fachadas nem registra sensores.
+- **`ControladorCentral`** (`app/ui/ControladorCentral.java`) concentra o
+  `EventBus` e as fachadas (`AlarmeFacade`, `ReatorFacade`,
+  `RegistroAuditoria`): registra os 4 sensores, expõe operações de negócio
+  (`registrarLeituras`, `reconhecerAlarmesPendentes`,
+  `resolverAlarmesPendentes`, `simularFalhaSensor`, `exportarAuditoria`) e um
+  `record Metricas` com o agregado (medições, alarmes, auditoria,
+  integridade, pendências) para a tela desenhar. Nenhuma regra de domínio
+  mora mais na UI.
+- **Componentes Swing por responsabilidade** (Composition, mesmo padrão já
+  usado no React): `Cabecalho` (relógio + status), `PainelTelemetria` (HUD do
+  núcleo + 4 cards de sensor), `PainelEventosAlarmes` (KPIs + tabela de
+  eventos + gestão de alarmes) e `BarraAcoes` (cenários de demonstração);
+  cada um só conhece os valores/eventos que recebe, não o `ControladorCentral`.
+- **Design system compartilhado**: `EstiloScada` (paleta, fontes, helpers de
+  spinner) e `ComponentesScada` (painel arredondado, barra de nível,
+  HUD do reator, botão/ícones vetoriais, badges de tabela) evitam duplicar
+  cor/estilo entre os painéis.
+- O agregado mostrado pela tela (KPIs, badge de status, HUD crítico/normal)
+  passou a ser recalculado a partir de `ControladorCentral.Metricas` a cada
+  evento do `EventBus`, em vez de ler as fachadas diretamente de dentro dos
+  componentes visuais.
 
-O padrão adequado não é outro GoF isolado. É o modelo **MVC/MVP**, apoiado por
-Observer no fluxo de eventos. O painel Swing pode ser o View/Presenter; o
-`EventBus` continua notificando mudanças e o domínio continua nas fachadas.
-
-Por que não simplesmente adicionar uma Facade maior: isso esconderia o problema,
-mas manteria uma única classe orquestrando apresentação, layout e ações. A
-refatoração deve extrair responsabilidades, não apenas reduzir o número de
-classes.
+O padrão usado é **MVC/MVP** (os painéis são a View/Presenter; o `EventBus`
+continua notificando mudanças e o domínio continua nas fachadas), com
+Composition para a divisão dos componentes Swing — o mesmo raciocínio adotado
+no Router/Handlers da API (#111): extrair responsabilidades, não apenas
+reduzir linhas numa única classe.
 
 ### `ApiEstadoHttpServer.java` - Router/Front Controller (feito na #111)
 
@@ -242,9 +254,13 @@ roteador pode ser testado sozinho, sem o domínio (`TestesRoteadorHttp`).
 
 ## 6. Métrica e risco da refatoração
 
-Os números atuais foram obtidos diretamente dos arquivos (06/12/2026):
+Os números atuais foram obtidos diretamente dos arquivos (07/12/2026):
 
-- `SistemaMvpUI.java`: 1.179 linhas (1.002 na revisão de 23/11).
+- `SistemaMvpUI.java`: 265 linhas depois da #112 (1.179 antes dela, 1.002 na
+  revisão de 23/11). A UI foi para 7 arquivos em `app/ui/`: `ControladorCentral`
+  (111 linhas, sem Swing), os painéis `Cabecalho`/`PainelTelemetria`/
+  `PainelEventosAlarmes`/`BarraAcoes` (85 a 204 linhas cada) e o design system
+  compartilhado `EstiloScada`/`ComponentesScada` (78 e 445 linhas).
 - `ApiEstadoHttpServer.java`: 107 linhas depois da #111 (682 antes dela). As
   rotas foram para 7 handlers de 39 a 120 linhas cada; o roteador e o apoio
   HTTP (`apiestado/http/`) somam cerca de 300 linhas.
