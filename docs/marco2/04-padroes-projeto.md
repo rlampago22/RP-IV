@@ -49,16 +49,24 @@ foraDaFaixaSegura(MedicaoRegistrada): boolean
 ```
 
 `AvaliadorFaixaSegura` contém a implementação atual: valor menor que o mínimo ou
-maior que o máximo.
+maior que o máximo é `CRITICA`; fora da faixa de atenção cadastrada na própria
+medição, mas dentro dos limites seguros, é `ATENCAO`. Dentro da faixa de atenção,
+a avaliação não produz alarme. `ReatorFacade` copia para `MedicaoRegistrada` os
+limites seguros e de atenção configurados em cada sensor.
 
 `AlarmeFacade` recebe uma estratégia pelo construtor. Assim, o ciclo de alarme
 não depende da fórmula de um tipo específico de limiar. Uma evolução como limiar
 por reator, histograma ou tendência poderia fornecer outra implementação sem
 duplicar o processo de criação, reconhecimento e resolução do alarme.
+Se uma ocorrência em `ATENCAO` piorar, a mesma entidade escala para `CRITICA`;
+não se abre um segundo alarme para o mesmo sensor, e a API atualiza sua severidade.
 
 O padrão é útil aqui porque separa uma política que pode variar da coordenação
 que não varia. A estratégia é intencionalmente pequena: o valor comparado vem
-da própria medição e da faixa cadastrada no sensor.
+da própria medição e das faixas cadastradas, sem nomes de sensores ou limites
+nucleares embutidos na regra. `SeveridadeAlarme` é independente de `Alarme.Status`:
+severidade (`ATENCAO`/`CRITICA`) descreve o risco; status (`ATIVO`/`RECONHECIDO`/
+`RESOLVIDO`) descreve o ciclo de vida.
 
 ### Factory - criação consistente de alarmes
 

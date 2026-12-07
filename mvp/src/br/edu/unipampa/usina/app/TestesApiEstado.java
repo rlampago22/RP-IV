@@ -56,15 +56,33 @@ public final class TestesApiEstado {
         // 3. ObservacaoRegistrada (Fluxo Alternativo 1) muda o badge para ATENCAO.
         reator.receberLeitura(1L, 328.0); // dentro do limite seguro, fora da faixa ideal de atencao
         exigir(estado.snapshot().status() == StatusReator.ATENCAO, "Observacao preventiva deve mudar o status para ATENCAO.");
+        AlarmeEstado alarmeAtencao = estado.snapshot().alarmes().stream()
+            .filter(a -> "ATENCAO".equals(a.severidade()))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("A observacao deve emitir alarme com severidade ATENCAO."));
+        exigir("ATIVO".equals(alarmeAtencao.status()), "Alarme de atencao deve iniciar ATIVO.");
+        exigir(alarmes.reconhecerAlarme(alarmeAtencao.id(), "Operador Teste", "Validando atencao"),
+            "Alarme de atencao deve seguir o ciclo de reconhecimento.");
+        exigir(alarmes.resolverAlarme(alarmeAtencao.id(), "Engenheiro Teste", "Leitura normalizada"),
+            "Alarme de atencao deve seguir o ciclo de resolucao.");
+        exigir("ATENCAO".equals(estado.snapshot().alarmes().stream()
+                .filter(a -> a.id().equals(alarmeAtencao.id()))
+                .findFirst()
+                .orElseThrow()
+                .severidade()),
+            "Reconhecer e resolver nao deve alterar a severidade do alarme.");
 
         // 4. Leitura violando o limiar critico gera AlarmeEmitido -> status CRITICO.
         reator.receberLeitura(2L, 200.0);
         EstadoSnapshot comAlarme = estado.snapshot();
         exigir(comAlarme.status() == StatusReator.CRITICO, "Alarme ativo deve mudar o status para CRITICO.");
-        exigir(comAlarme.contadores().alarmes() == 1, "Contador de alarmes deve ser 1.");
+        exigir(comAlarme.contadores().alarmes() == 2, "Contador deve incluir alarmes de atencao e criticos.");
         exigir(!comAlarme.alarmes().isEmpty(), "Lista de alarmes nao deve estar vazia.");
 
-        AlarmeEstado alarmeAtivo = comAlarme.alarmes().get(0);
+        AlarmeEstado alarmeAtivo = comAlarme.alarmes().stream()
+            .filter(a -> "CRITICA".equals(a.severidade()))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("Leitura critica deve emitir alarme CRITICA."));
         exigir("ATIVO".equals(alarmeAtivo.status()), "Alarme recem-emitido deve estar ATIVO.");
 
         // 5. Reconhecer o alarme via AlarmeFacade deve refletir no estado (RECONHECIDO -> ATENCAO).
