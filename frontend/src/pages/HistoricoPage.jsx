@@ -2,7 +2,9 @@ import { urlExportacao } from '../api/historico.js'
 import { CODIGO_POR_ID, CODIGO_POR_TIPO } from '../data/sensores.js'
 import { useHistorico } from '../state/HistoricoContext.jsx'
 import GraficoHistorico from './GraficoHistorico.jsx'
-import RelatorioDiaMock from './RelatorioDiaMock.jsx'
+import { useState } from 'react'
+import RelatorioDia from './RelatorioDia.jsx'
+import LivroTurnoHoje, { hojeLocal } from './LivroTurnoHoje.jsx'
 import SeletorReator from '../components/SeletorReator.jsx'
 import { TODOS, useReatorSelecionado } from '../state/reatorSelecionado.js'
 import { nomeReator } from '../data/reatores.js'
@@ -78,6 +80,7 @@ export default function HistoricoPage() {
     pesquisarSaidas,
     limparPeriodo,
     abrirSaida,
+    abrirDia,
     pesquisarDetalhe,
     limparFaixas,
     voltarParaSaidas,
@@ -89,6 +92,7 @@ export default function HistoricoPage() {
   } = useHistorico()
   const [reator] = useReatorSelecionado()
   const filtroReator = reator === TODOS ? null : reator
+  const [diaRelatorio, setDiaRelatorio] = useState(hojeLocal)
 
   return (
     <section>
@@ -102,12 +106,44 @@ export default function HistoricoPage() {
       {!selecionada ? (
         <>
           <p className="scada-lead">
-            Busque as saídas de operação por período e operador. Cada linha é um dia de serviço —
-            um dia com troca de turno aparece uma vez por operador.
+            Escreva no livro de turno de hoje, veja o relatório de qualquer dia ou analise as saídas
+            de operação com gráficos.
           </p>
+
+          <LivroTurnoHoje reator={filtroReator} onVerRelatorio={(dia) => abrirDia(dia, filtroReator)} />
 
           <form
             className="scada-card scada-filtros"
+            style={{ marginTop: 14 }}
+            onSubmit={(e) => {
+              e.preventDefault()
+              abrirDia(diaRelatorio, filtroReator)
+            }}
+          >
+            <h2 className="panel-heading">
+              <IconClock size={13} />
+              Ver relatório de um dia
+            </h2>
+            <div className="scada-filtro-linha">
+              <label className="scada-campo">
+                <span>Dia</span>
+                <input type="date" value={diaRelatorio} onChange={(e) => setDiaRelatorio(e.target.value)} />
+              </label>
+            </div>
+            <div className="scada-actions">
+              <button type="submit" className="scada-btn scada-btn-amber" disabled={carregando || !diaRelatorio}>
+                Abrir relatório
+              </button>
+            </div>
+            <p className="scada-event-note">
+              Só consulta: resumo operacional, alarmes, emergências e o livro de turno do dia inteiro
+              {filtroReator ? ` do ${nomeReator(filtroReator)}` : ''}, com gráficos. Dá para imprimir ou salvar em PDF.
+            </p>
+          </form>
+
+          <form
+            className="scada-card scada-filtros"
+            style={{ marginTop: 14 }}
             onSubmit={(e) => {
               e.preventDefault()
               pesquisarSaidas(filtroReator)
@@ -115,8 +151,12 @@ export default function HistoricoPage() {
           >
             <h2 className="panel-heading">
               <IconClock size={13} />
-              Período e operador
+              Análise das saídas de operação
             </h2>
+            <p className="scada-event-note" style={{ marginTop: 0 }}>
+              Cada linha é um dia de serviço de um operador (um dia com troca de turno aparece uma vez
+              por operador). Abra uma saída para ver gráficos, filtros por faixa e exportar CSV.
+            </p>
             <div className="scada-filtro-linha">
               <label className="scada-campo">
                 <span>Data inicial</span>
@@ -158,6 +198,7 @@ export default function HistoricoPage() {
               </button>
             </div>
           </form>
+
 
           {erro && <div className="scada-api-error" style={{ marginTop: 14 }}>{erro}</div>}
 
@@ -233,12 +274,21 @@ export default function HistoricoPage() {
       ) : (
         <>
           <p className="scada-lead scada-nao-imprimir">
-            Saída de <strong>{diaBr(selecionada.dia)}</strong> ·{' '}
-            {selecionada.operador || 'operador não identificado'} ·{' '}
-            {hora(selecionada.primeiroRegistro)} – {hora(selecionada.ultimoRegistro)}
+            {selecionada.diaInteiro ? (
+              <>
+                Dia <strong>{diaBr(selecionada.dia)}</strong> inteiro · todos os operadores
+              </>
+            ) : (
+              <>
+                Saída de <strong>{diaBr(selecionada.dia)}</strong> ·{' '}
+                {selecionada.operador || 'operador não identificado'} ·{' '}
+                {hora(selecionada.primeiroRegistro)} – {hora(selecionada.ultimoRegistro)}
+              </>
+            )}
             {reatorAtivo && ` · ${nomeReator(reatorAtivo)}`}
           </p>
 
+          {!selecionada.diaInteiro && (
           <div className="scada-nao-imprimir" style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
             <div className="stat-tile">
               <IconUser size={16} />
@@ -273,10 +323,11 @@ export default function HistoricoPage() {
               </div>
             </div>
           </div>
+          )}
 
           <div className="scada-actions scada-nao-imprimir" style={{ marginBottom: 14 }}>
             <button type="button" className="scada-btn" onClick={voltarParaSaidas}>
-              ← Voltar às saídas
+              ← Voltar ao histórico
             </button>
             <button
               type="button"
@@ -292,8 +343,9 @@ export default function HistoricoPage() {
 
           <div className="scada-impressao">
             {relatorioAberto && (
-              <RelatorioDiaMock
+              <RelatorioDia
                 saida={selecionada}
+                reator={reatorAtivo}
                 onFechar={fecharRelatorio}
                 anexarGraficos={anexarGraficos}
                 onAnexarGraficos={definirAnexarGraficos}

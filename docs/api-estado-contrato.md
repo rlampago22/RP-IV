@@ -54,6 +54,8 @@ A migração `mvp/` → `backend/` (Maven/Gradle) é indicada em [`backend-java.
 | `GET` | `/api/historico/exportar` | **RF17** — baixa o recorte filtrado em CSV (mesmos parâmetros da consulta) |
 | `POST` | `/api/turno?operador=&papeis=` | Declara quem está de serviço, para o histórico registrar o operador |
 | `POST` | `/api/turno/liberar` | Fim de turno: volta ao estado não identificado |
+| `POST` | `/api/turno/sessao` | **#115** — assume o turno pela sessão da Central (cookie): nome confirmado em `/api/auth/me`, origem `SESSAO_VALIDADA` |
+| `GET` | `/api/historico/resumo` | **#115** — resumo operacional do recorte completo (ver seção 10) |
 
 Um sensor fora da faixa segura mantém **um único alarme aberto**: novas leituras violadas do mesmo sensor não criam alarmes duplicados até o alarme ser resolvido. `contadores.alarmes` continua sendo o total emitido na sessão; a UI exibe os alarmes abertos a partir de `alarmes[]`.
 
@@ -235,13 +237,37 @@ Duas decisões registradas:
 - **O parâmetro `limite` é ignorado aqui.** A consulta limita para não travar o navegador; a exportação não pode, porque um arquivo cortado em silêncio é pior que nenhum arquivo. Quem exporta leva o conjunto completo que casou com o filtro.
 - **O arquivo começa com BOM UTF-8.** Sem ele o Excel não reconhece a codificação e nomes acentuados de operador (ex.: "Supervisão Central", que é um dos papéis do bootstrap) saem corrompidos na planilha.
 
-### Operador de serviço (`POST /api/turno`)
+### Operador de serviço (`POST /api/turno/sessao`, issue #115)
 
-`?operador=<nome>&papeis=<A|B>` (aceita `|` codificado como `%7C`, ou vírgula). `POST /api/turno/liberar` encerra o turno.
+É o caminho que a tela usa. Ao entrar na Central, e a cada 30 s, o frontend chama
+`POST /api/turno/sessao` com `credentials: 'include'`: o navegador manda o cookie de sessão da Central
+(cookie vale por host, não por porta). O núcleo repassa o cookie para `GET {Central}/api/auth/me` e:
 
-> **A origem é sempre `DECLARADO_PELA_UI`.** Esta rota não valida sessão — a autenticação roda em outro processo (Spring Boot em `backend/`, porta 8081, sessão por cookie server-side, fora do alcance do `mvp/`). Por isso ela não pode afirmar `SESSAO_VALIDADA`: senão um `curl` se passaria por identidade verificada. `SESSAO_VALIDADA` fica reservado para quando a autenticação for integrada.
+| Resposta da Central | Núcleo |
+|---|---|
+| 200, papel de operação (`OPERADOR_REATOR`, `SUPERVISAO_CENTRAL`, `ADMINISTRADOR_SISTEMA`) | Grava o **nome vindo da Central** como `SESSAO_VALIDADA`; responde 200 com o turno |
+| 200, outro papel (guarda) | 403, turno inalterado |
+| 401/403 (sem sessão, cookie forjado ou expirado) | 401, turno inalterado |
+| Fora do ar | 503 — "não sei" não é "sessão inválida" |
+
+- **Vence sem renovação:** sem nova chamada em 90 s (navegador fechado sem "Sair"), o turno volta a
+  `NAO_IDENTIFICADO` — o nome de quem foi embora não continua assinando leituras. Renovar mantém
+  `identificadoEm` do início do turno. "Sair" chama `/api/turno/liberar` antes do logout.
+- **CORS com credenciais:** só a origem da tela (`-Dusina.ui.origem` / `USINA_UI_ORIGEM`, padrão
+  `http://localhost:5173`) recebe `Access-Control-Allow-Origin` + `Allow-Credentials`; nunca `*`.
+- Endereço da Central: `-Dusina.central.url` / `USINA_CENTRAL_URL` (padrão `http://localhost:8081`).
+- Enquanto o turno não está registrado, o cabeçalho da tela mostra **TURNO NÃO REGISTRADO**.
+
+**Rota antiga, declarada** (`POST /api/turno?operador=<nome>&papeis=<A|B>`): continua para testes e
+scripts, sempre como `DECLARADO_PELA_UI`.
+
+> **A rota declarada nunca afirma `SESSAO_VALIDADA`.** Ela não valida sessão — a autenticação roda em outro processo (Spring Boot em `backend/`, porta 8081, sessão por cookie server-side, fora do alcance do `mvp/`). Por isso ela não pode afirmar `SESSAO_VALIDADA`: senão um `curl` se passaria por identidade verificada. `SESSAO_VALIDADA` fica reservado para quando a autenticação for integrada.
 >
-> Consequência: o campo `operador` no histórico é **conveniência de leitura**, não prova. A fonte auditável de quem estava de serviço é a tabela `registro_autenticacao` do backend de autenticação, que grava cada login com `registrado_em`.
+> Antes do #115 a tela não chamava rota nenhuma, e as leituras saíam sem operador. Com a rota
+> de sessão, o nome passa a ser verificado; leituras antigas continuam sem nome (não há como
+> atribuir depois sem inventar), e o relatório as mostra como "sem operador logado".
+>
+> Na rota declarada, o campo `operador` no histórico é **conveniência de leitura**, não prova. A fonte auditável de quem estava de serviço é a tabela `registro_autenticacao` do backend de autenticação, que grava cada login com `registrado_em`.
 
 ---
 
@@ -432,3 +458,77 @@ Reatores, sensores, faixas e setpoints ficam em `nucleo.reator` / `nucleo.sensor
 **Sem reiniciar o núcleo:** o `SincronizadorCadastroReatores` relê o cadastro a cada 2 s e aplica só a diferença — reator novo ganha facade, entra no `SimuladorReatores` e publica a leitura inicial; reator ajustado troca os sensores na facade (faixa nova vale na próxima leitura) e os setpoints no simulador (o valor vai se movendo até o novo ponto); reator retirado sai das rotas de cenário e do simulador. Cada mudança publica `CADASTRO_REATOR_ATUALIZADO` no EventBus: a auditoria do núcleo registra e o `EstadoAgregador` inclui ou tira o reator de `reatores[]` — o front não precisa saber do cadastro.
 
 **Limitação conhecida:** as linhas de referência da faixa de atenção nos gráficos do front vêm de `frontend/src/data/sensores.js` (fixas por tipo de sensor). A lâmpada amarela e os alarmes seguem a faixa cadastrada (decididos no núcleo); só a linha tracejada do gráfico não acompanha uma faixa alterada.
+
+## 10. Livro de turno — relatório do dia (issue #115)
+
+O botão **Relatório do dia** da tela Histórico deixou de ser fictício: mostra o **livro de turno**,
+registros escritos pelos operadores (passagem de turno, motivo de alerta, teste realizado, aviso).
+Ficam na Central (8081), na tabela `livro_turno_entrada` (migração comum **V10**, H2 e Postgres) —
+e não em `nucleo.historico_operacional`, que só guarda fato derivado do EventBus (RNF03).
+
+| Rota (8081) | O que faz |
+|---|---|
+| `GET /api/livro-turno?de=&ate=&reator=` | Entradas de `[de, ate]` (instantes ISO-8601; o front manda o dia local, como no histórico), em ordem de registro. Sem `reator`, todos. Período de no máximo 31 dias |
+| `POST /api/livro-turno` | Registra `{"reatorId","tipo","texto","destinatario"?,"corrigeId"?}`. `tipo`: `PASSAGEM_TURNO`, `MOTIVO_ALERTA`, `TESTE_REALIZADO`, `AVISO`. Responde 201 com a entrada gravada |
+
+- **Autor da sessão:** `autorEmail`/`autorNome` saem do usuário logado; o corpo não escolhe o autor
+  (campos extras são ignorados). Exige papel `OPERADOR_REATOR`, `SUPERVISAO_CENTRAL` ou
+  `ADMINISTRADOR_SISTEMA` (403 sem sessão ou para o `GUARDA_ACESSO`).
+- **Append-only:** não há rota de editar nem de apagar (a entidade é `@Immutable` e o repositório
+  só expõe gravar/consultar). Correção é uma entrada nova com `corrigeId`; a original continua no
+  relatório, marcada como corrigida.
+- **Validação:** reator cadastrado, texto de 1 a 1000 caracteres, `destinatario` só na passagem de
+  turno, `corrigeId` existente — senão 400 com `{"mensagem": ...}`.
+- Cada registro entra na trilha encadeada da Central como `LIVRO_TURNO_REGISTRADO`.
+
+### Resumo operacional do dia (`GET /api/historico/resumo`, núcleo 8080)
+
+Aceita os mesmos filtros da consulta (seção 5) e devolve o resumo do recorte **completo** — ignora
+`limite`, porque resumo de linhas cortadas sairia errado sem aviso:
+
+```json
+{
+  "filtro": { ... }, "leituras": 197,
+  "primeiraLeitura": "...", "ultimaLeitura": "...", "lacunaSegundos": 300, "reatores": ["R-01"],
+  "parametros": { "temperatura": { "minimo": 289.3, "media": 305.5, "maximo": 319.0 }, "pressao": {...},
+                  "radiacao": {...}, "fluxoResfriamento": {...} },
+  "porStatus": { "ESTAVEL": { "leituras": 176, "segundos": 938 }, "ATENCAO": {...}, "CRITICO": {...} },
+  "totalOcorrencias": 11,
+  "ocorrencias": [ { "reatorId": "R-01", "inicio": "...", "fim": "...", "piorStatus": "ATENCAO",
+                     "sensores": ["1:TEMPERATURA"], "leituras": 3, "emAndamento": false } ],
+  "leiturasComFalha": 0, "sensoresComFalha": [],
+  "totalTurnos": 3,
+  "turnos": [ { "nome": "", "origem": "NAO_IDENTIFICADO", "inicio": "...", "fim": "...", "leituras": 40 },
+              { "nome": "Ana Operadora", "origem": "SESSAO_VALIDADA",
+                "inicio": "...", "fim": "...", "leituras": 157 } ]
+}
+```
+
+- **Tempo por status:** intervalo entre leituras consecutivas do mesmo reator, atribuído ao status da
+  primeira. Intervalo acima de `lacunaSegundos` (5 min) é núcleo parado: não conta tempo e encerra a
+  ocorrência aberta. Com vários reatores, os tempos somam (horas-reator).
+- **Ocorrência:** leituras consecutivas do mesmo reator fora de `ESTAVEL`; `emAndamento` quando o
+  recorte termina com ela aberta. A lista traz no máximo 100; `totalOcorrencias` diz quantas houve.
+- `sensoresComFalha` vem como `"R-01 2:PRESSAO"` (o id do sensor se repete entre reatores).
+- **Turno:** leituras seguidas com o mesmo operador e a mesma origem, sem lacuna. Nome vazio é trecho
+  sem operador logado — vem como turno próprio para o relatório mostrar, em vez de esconder. Lista
+  com no máximo 100; `totalTurnos` diz quantos houve.
+
+**Na tela:** o relatório traz, nesta ordem, quem operou, o resumo operacional (mín/média/máx e tempo
+por status), as ocorrências de alarme e falhas, as emergências abertas no dia (`GET /api/emergencias`,
+filtradas na tela; a emergência não guarda reator, então aparece em qualquer reator) e o livro de
+turno com a contagem por tipo. O livro mostra todas as entradas do dia e do reator selecionado, de
+todos os autores (a passagem de turno envolve quem sai e quem entra).
+
+A tela Histórico abre com três cards, um por intenção:
+
+1. **Escrever no livro de turno** — o único lugar de escrita, sempre no livro de **hoje** (registro
+   novo é do momento em que é escrito). Mostra os registros de hoje com "Corrigir".
+2. **Ver relatório de um dia** — escolhe a data (padrão: hoje) e abre o relatório do dia inteiro,
+   **só consulta**, inclusive um dia sem saída de operação.
+3. **Análise das saídas de operação** — a busca por período/operador com gráficos e CSV (RF16/RF17);
+   dentro de uma saída, "Relatório do dia" abre o mesmo relatório de consulta.
+
+O PDF sai pelo
+navegador (Imprimir → Salvar como PDF), com os gráficos se "Anexar gráficos ao PDF" estiver marcado;
+os gráficos não são guardados como imagem porque são redesenhados do histórico gravado, que não muda.

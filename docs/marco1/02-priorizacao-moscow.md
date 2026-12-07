@@ -58,6 +58,7 @@ Critério: maximizar valor demonstrável da arquitetura EDA + padrões de projet
 | — | Polish de persistência DB além de auditoria + auth | Evolução pós-demo |
 | RF16 | Consultar histórico operacional (filtros por data e faixa) | Realiza a cláusula "para consulta" do RF02, nunca entregue — implementado por Bruno (PR #71), proposta pendente de aprovação do grupo para promover a Should |
 | RF17 | Exportar histórico consultado em CSV | Completa a consulta; CSV mantém zero dependência externa — mesma proposta do PR #71 |
+| — | Livro de turno no relatório do dia (issue #115): registros escritos pelos operadores (passagem de turno, motivo de alerta, teste realizado, aviso), salvos na Central com o autor da sessão, append-only, consultáveis por dia e reator e impressos/PDF com os gráficos do histórico | Substitui o relatório fictício da tela Histórico. Complementa o RF16/RF17 com o que o sistema não deriva sozinho (o relato humano), sem misturá-lo ao histórico derivado do EventBus (RNF03). Proposta de Bruno, pendente de aprovação do grupo |
 
 ---
 
@@ -86,3 +87,4 @@ Critério: maximizar valor demonstrável da arquitetura EDA + padrões de projet
 7.1. Monitoramento de 5 reatores (RF19–RF21): reator de origem nos eventos → estado por reator → simulação independente → painel com lâmpada por reator
 8. (Should) Emergencia + ProtocoloEmergencia
 9. (Could, proposta) RF16 consulta → RF17 exportação do histórico (PR #71, pendente de aprovação)
+10. (Could, proposta) Livro de turno no relatório do dia (issue #115, pendente de aprovação)

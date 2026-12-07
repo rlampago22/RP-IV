@@ -134,6 +134,7 @@ public final class HistoricoSubscriber implements IEventSubscriber {
     }
 
     private void gravar(String reatorId, EstadoCiclo estado, Instant instante) {
+        OperadorDeServico.Identificacao deServico = operador.atual();
         SnapshotOperacional snapshot = new SnapshotOperacional(
             reatorId,
             instante,
@@ -145,9 +146,9 @@ public final class HistoricoSubscriber implements IEventSubscriber {
             rotular(estado, estado.sensoresReconhecidos),
             rotular(estado, estado.sensoresEmObservacao),
             rotular(estado, estado.falhasDesdeUltimaLinha),
-            operador.nome(),
-            operador.papeis(),
-            operador.origem()
+            deServico.nome(),
+            deServico.papeis(),
+            deServico.origem()
         );
         registro.registrar(snapshot);
         estado.falhasDesdeUltimaLinha.clear();

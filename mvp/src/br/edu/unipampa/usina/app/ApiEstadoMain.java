@@ -4,6 +4,7 @@ import br.edu.unipampa.usina.alarmes.AlarmeFacade;
 import br.edu.unipampa.usina.alarmes.AlarmeFactory;
 import br.edu.unipampa.usina.alarmes.AvaliadorFaixaSegura;
 import br.edu.unipampa.usina.apiestado.ApiEstadoHttpServer;
+import br.edu.unipampa.usina.apiestado.ValidadorSessao;
 import br.edu.unipampa.usina.apiestado.EncaminhadorEventosSpring;
 import br.edu.unipampa.usina.apiestado.EstadoAgregador;
 import br.edu.unipampa.usina.auditorialogs.AuditoriaSubscriber;
@@ -98,6 +99,8 @@ public final class ApiEstadoMain {
         Map<String, ReatorFacade> porId = new LinkedHashMap<>();
         reatores.forEach(reator -> porId.put(reator.getReatorId(), reator));
         servidor.registrarReatores(porId, reatorId -> simulador.segurar(reatorId, SimuladorReatores.SEGURAR_CENARIO_MS));
+        // #115: turno do operador confirmado na sessao da Central (8081), nao declarado pela tela.
+        servidor.usarValidadorSessao(ValidadorSessao.http(ValidadorSessao.basePadrao()), null);
         servidor.iniciar();
 
         // Só publica enquanto o tempo real estiver ligado (POST /api/tempo-real/iniciar).

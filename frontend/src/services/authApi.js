@@ -52,4 +52,12 @@ export const authApi = {
   ajustarReator: (id, sensores) => request(`/api/reatores/${id}`, { method: 'POST', body: JSON.stringify({ sensores }) }),
   retirarReator: (id) => request(`/api/reatores/${id}/retirar`, { method: 'POST' }),
   reativarReator: (id) => request(`/api/reatores/${id}/reativar`, { method: 'POST' }),
+  // Issue #115 — livro de turno (relatório do dia). Só grava e lista: não existe editar nem apagar;
+  // correção é uma entrada nova com corrigeId. O autor vem da sessão, não deste corpo.
+  listarLivroTurno: (de, ate, reator) => {
+    const parametros = new URLSearchParams({ de, ate })
+    if (reator) parametros.set('reator', reator)
+    return request(`/api/livro-turno?${parametros}`)
+  },
+  registrarLivroTurno: (entrada) => request('/api/livro-turno', { method: 'POST', body: JSON.stringify(entrada) }),
 }

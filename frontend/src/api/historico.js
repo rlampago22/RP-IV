@@ -16,7 +16,7 @@ import { API_BASE_URL } from './estado.js'
  * é 21h do dia anterior — jogaria o filtro para o dia errado. Por isso montamos a data no fuso
  * local explicitamente.
  */
-function instanteDoDiaLocal(valorData, fimDoDia) {
+export function instanteDoDiaLocal(valorData, fimDoDia) {
   if (!valorData) return null
   const [ano, mes, dia] = valorData.split('-').map(Number)
   if (!ano || !mes || !dia) return null
@@ -74,6 +74,23 @@ function queryDetalhe(saida, faixas, reator) {
 
 export async function buscarDetalhe(saida, faixas, reator) {
   const resposta = await fetch(`${API_BASE_URL}/api/historico?${queryDetalhe(saida, faixas, reator)}`)
+  const corpo = await resposta.json().catch(() => ({}))
+  if (!resposta.ok) {
+    throw new Error(corpo.erro ?? `A API respondeu ${resposta.status}.`)
+  }
+  return corpo
+}
+
+/**
+ * Issue #115 — resumo operacional do dia inteiro (estatística, tempo por status, ocorrências,
+ * falhas, operadores). Calculado no núcleo sobre o conjunto completo, sem o limite da consulta.
+ */
+export async function buscarResumoDia(dia, reator) {
+  const parametros = new URLSearchParams()
+  parametros.set('de', instanteDoDiaLocal(dia, false))
+  parametros.set('ate', instanteDoDiaLocal(dia, true))
+  aplicarReator(parametros, reator)
+  const resposta = await fetch(`${API_BASE_URL}/api/historico/resumo?${parametros}`)
   const corpo = await resposta.json().catch(() => ({}))
   if (!resposta.ok) {
     throw new Error(corpo.erro ?? `A API respondeu ${resposta.status}.`)
