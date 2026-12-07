@@ -49,3 +49,47 @@ aponte para o código de verdade em vez de pedir algo genérico.
 Issues criadas para os 5 integrantes a partir desta divisão; estilo e
 convenções seguem `docs/semanas/2026-11-16/bernardo.md` e as issues
 #96–#100 e #107.
+
+## Fechamento (07/12) — issue #112 entregue, semana integrada
+
+- **Minha entrega (#112):** `SistemaMvpUI.java` saiu de 1179 para 265
+  linhas. Extraído um `ControladorCentral` (`app/ui/ControladorCentral.java`)
+  que concentra o `EventBus` e as fachadas (`AlarmeFacade`/`ReatorFacade`/
+  `RegistroAuditoria`) — nenhuma regra de domínio mora mais na UI. A tela foi
+  dividida em 4 componentes Swing por responsabilidade (`Cabecalho`,
+  `PainelTelemetria`, `PainelEventosAlarmes`, `BarraAcoes`) mais um design
+  system compartilhado (`EstiloScada`/`ComponentesScada`), seguindo o plano
+  que o José já tinha desenhado em `docs/marco2/04-padroes-projeto.md`
+  (o mesmo padrão MVC/MVP usado por Composition no React e que o Marcus já
+  aplicou ao `ApiEstadoHttpServer` na #111, com Router/Front-Controller).
+  Compilado o `mvp/` inteiro e rodadas as 11 suítes de teste do núcleo —
+  todas passando (nenhuma cobre a UI Swing diretamente, mas todas exercitam
+  as fachadas que o `ControladorCentral` agora encapsula). Não foi possível
+  abrir a janela Swing neste ambiente sem display; fica para o teste manual
+  (`mvp/abrir-sistema.ps1`). Mesclado via
+  [PR #119](https://github.com/rlampago22/RP-IV/pull/119) em
+  `desenvolvimento`; issue [#112](https://github.com/rlampago22/RP-IV/issues/112)
+  fechada.
+- **Auditoria da semana:** conferido que as entregas dos outros 4 integrantes
+  também chegaram em `desenvolvimento` — Bruno (trigger real de banco via
+  [PR #116](https://github.com/rlampago22/RP-IV/pull/116), issue #108),
+  Álvaro (rename retirar→desativar via
+  [PR #118](https://github.com/rlampago22/RP-IV/pull/118), issue #109),
+  José (severidade configurável via
+  [PR #113](https://github.com/rlampago22/RP-IV/pull/113), issue #110) e
+  Marcus (refatoração do `ApiEstadoHttpServer` via
+  [PR #114](https://github.com/rlampago22/RP-IV/pull/114), issue #111).
+  Todas as 5 issues da semana (#108–#112) estão fechadas.
+
+### O que apresentar ao professor desta semana
+
+- A refatoração MVC/MVP do `SistemaMvpUI` (antes/depois: 1179 → 265 linhas,
+  extração de `ControladorCentral` + 4 painéis), espelhando o Router/Handlers
+  que o Marcus já tinha feito na API — os dois juntos cobrem o pedido do
+  professor de "continuar a refatoração dos arquivos grandes".
+- O trade-off da extração: nenhuma regra de negócio mudou, só a organização
+  — o ganho é testabilidade/clareza (o controlador não depende de Swing) e
+  menos acoplamento entre os painéis visuais.
+- Que a semana fechou os 5 pontos de feedback do professor de 23/11 (trigger
+  de banco, rename desativar, severidade configurável, as duas metades da
+  refatoração) com todas as issues mescladas e fechadas.
