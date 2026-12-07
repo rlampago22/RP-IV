@@ -69,6 +69,14 @@ public final class ConexaoBanco {
         }
     }
 
+    /**
+     * Se o banco é Postgres. Nesse caso o push de dado crítico nasce no trigger do banco
+     * ({@code V9__trigger_push_critico.sql}, #108) e o núcleo não o encaminha pelo Java.
+     */
+    public boolean isPostgres() {
+        return url.startsWith("jdbc:postgresql:");
+    }
+
     /** URL sem credenciais, para mensagens e telas. */
     public String descricao() {
         int opcoes = url.indexOf(';');

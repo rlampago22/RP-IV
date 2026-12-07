@@ -10,6 +10,7 @@ import br.edu.unipampa.usina.auditorialogs.AuditoriaSubscriber;
 import br.edu.unipampa.usina.auditorialogs.EntradaAuditoria;
 import br.edu.unipampa.usina.auditorialogs.RegistroAuditoria;
 import br.edu.unipampa.usina.contingencia.FonteHttpContingencia;
+import br.edu.unipampa.usina.contingencia.OuvinteContingenciaBanco;
 import br.edu.unipampa.usina.contingencia.ProtocoloRemoto;
 import br.edu.unipampa.usina.contingencia.SincronizadorContingencia;
 import br.edu.unipampa.usina.controlereator.ReatorFacade;
@@ -41,8 +42,34 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class TestesContingencia {
     private TestesContingencia() {}
 
+    /**
+     * #108: no Postgres o núcleo sincroniza quando o trigger do banco avisa (LISTEN), não a cada 1 s.
+     * O LISTEN em si só roda com Postgres; aqui fica o que dá para verificar no H2.
+     */
+    private static void avisosDoBanco() {
+        // Formato real do json_build_object do trigger (com espaço em volta dos dois-pontos).
+        exigir(OuvinteContingenciaBanco.isAvisoDeProtocolo(
+                "{\"tipo\" : \"PROTOCOLO_CONTINGENCIA_ATIVADO\", \"tabela\" : \"emergencia\", \"emergenciaId\" : 7}"),
+            "CONT-07: Aviso de ativacao do banco dispara a sincronizacao.");
+        exigir(OuvinteContingenciaBanco.isAvisoDeProtocolo(
+                "{\"tipo\":\"PROTOCOLO_CONTINGENCIA_ENCERRADO\",\"emergenciaId\":7}"),
+            "CONT-07: Aviso de encerramento do banco dispara a sincronizacao.");
+        exigir(!OuvinteContingenciaBanco.isAvisoDeProtocolo(
+                "{\"tipo\" : \"ALARME_EMITIDO\", \"reatorId\" : \"R-01\"}"),
+            "CONT-07: Aviso de alarme no mesmo canal nao dispara sincronizacao de contingencia.");
+        boolean recusouH2;
+        try {
+            new OuvinteContingenciaBanco(ConexaoBanco.emMemoria("sem-listen"), null);
+            recusouH2 = false;
+        } catch (IllegalArgumentException esperado) {
+            recusouH2 = true;
+        }
+        exigir(recusouH2, "CONT-07: No H2 nao ha LISTEN/NOTIFY; o nucleo segue no polling de 1 s.");
+    }
+
     public static void main(String[] args) throws Exception {
         System.out.println("=== Testes do protocolo de contingencia no nucleo (#99) ===");
+        avisosDoBanco();
 
         EventBus eventBus = new EventBus();
         RegistroAuditoria auditoria = new RegistroAuditoria(ConexaoBanco.emMemoria("testes-contingencia-" + System.nanoTime()));

@@ -9,6 +9,7 @@ import br.edu.unipampa.usina.controlereator.ReatorFacade;
 import br.edu.unipampa.usina.controlereator.Sensor;
 import br.edu.unipampa.usina.infraestruturaeventos.AlarmeEmitido;
 import br.edu.unipampa.usina.infraestruturaeventos.EventBus;
+import br.edu.unipampa.usina.persistencia.ConexaoBanco;
 import com.sun.net.httpserver.HttpServer;
 
 import java.io.IOException;
@@ -40,6 +41,7 @@ public final class TestesPushCritico {
         System.out.println("================================================================================");
 
         classificacao();
+        origemDoPush();
         gatilhoPontaAPonta();
 
         System.out.println("\n[SUCESSO] Testes do push de leitura critica passaram com 100% de exito!");
@@ -62,6 +64,16 @@ public final class TestesPushCritico {
         exigir(EncaminhadorEventosSpring.isCritico(new AlarmeEmitido(
                 Instant.now(), "ALM-CRITICO", 1L, "CRITICA", "Alerta critico", List.of())),
             "Alarme CRITICA deve disparar push imediato.");
+    }
+
+    /** #108: no Postgres o push nasce no trigger do banco; no H2 continua no encaminhador Java. */
+    private static void origemDoPush() {
+        exigir(new ConexaoBanco("jdbc:postgresql://localhost:5432/usina", "u", "s").isPostgres(),
+            "Banco Postgres: push critico vem do trigger do banco.");
+        exigir(!ConexaoBanco.emMemoria("push").isPostgres(),
+            "H2 em memoria (testes): push critico continua no EncaminhadorEventosSpring.");
+        exigir(!new ConexaoBanco("jdbc:h2:file:./x;MODE=PostgreSQL", "sa", "").isPostgres(),
+            "H2 em modo PostgreSQL nao e Postgres: sem trigger, push pelo Java.");
     }
 
     private static void gatilhoPontaAPonta() throws IOException, InterruptedException {

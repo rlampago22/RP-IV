@@ -259,14 +259,96 @@ SSE, por onde o núcleo empurra na hora **só** os eventos críticos:
 | `FALHA_SENSOR_DETECTADA` | `OBSERVACAO_REGISTRADA` (faixa de atenção) |
 | `PROTOCOLO_CONTINGENCIA_ATIVADO` / `_ENCERRADO` | `ALARME_RECONHECIDO`, `ALARME_RESOLVIDO`, `ACESSO_REGISTRADO` |
 
-O gatilho é o `EncaminhadorEventosSpring` (lista em `TIPOS_CRITICOS`): uma leitura fora da
-faixa segura vira `ALARME_EMITIDO` no `AlarmeFacade`, e esse evento é encaminhado ao Spring no
-mesmo instante, sem esperar a próxima consulta. Não é um `CREATE TRIGGER` de banco: o mesmo
-código precisa rodar no H2 (testes/demo) e no Postgres, e o evento já existe no barramento antes
-de qualquer gravação.
-
 O canal SSE fica no **Spring (8081)**, não nesta API: `GET /api/eventos` devolve um
 `SseEmitter` e exige sessão autenticada, então só quem fez login recebe o push.
+
+**Quem dispara o push depende do banco** (issue #108, pedido do professor em 23/11). Em cada
+configuração há **uma** origem só, para o mesmo evento não chegar duas vezes:
+
+| Banco | Origem do push crítico | Onde |
+|---|---|---|
+| **Postgres** (demo/produção) | **Trigger de banco**: `CREATE TRIGGER` + `pg_notify` | `backend/src/main/resources/db/vendor/postgresql/V9__trigger_push_critico.sql` |
+| **H2** (padrão, testes do `mvp/` e do backend) | `EncaminhadorEventosSpring`, assinante do `EventBus` | `mvp/.../apiestado/EncaminhadorEventosSpring.java` |
+
+O `ApiEstadoMain` decide pela URL do banco (`ConexaoBanco.isPostgres()`): com Postgres ele não
+cria o encaminhador e escreve `[PUSH] Banco Postgres: o push critico sai do trigger do banco` no
+console. Os dois caminhos terminam no mesmo `CanalSse`, então a distribuição é uma só.
+
+### 6.1 Postgres: trigger de banco (#108)
+
+```text
+núcleo grava nucleo.historico_operacional   Central grava emergencia.status
+   └─ trg_push_leitura_critica                 └─ trg_push_protocolo_contingencia
+         └──────── pg_notify('usina_evento_critico', {tipo, ...}) ────────┘
+                         ├─ OuvinteGatilhoBanco  (Spring, LISTEN; só perfil postgres)
+                         │     └─ DisparoGatilhoBanco: GET <núcleo>/api/estado
+                         │           └─ CanalSse  ->  EventSource no navegador
+                         └─ OuvinteContingenciaBanco  (núcleo, LISTEN; só eventos de protocolo)
+                               └─ SincronizadorContingencia.sincronizar()  ->  EventBus do núcleo
+```
+
+| Trigger | Tabela | Dispara quando | Evento |
+|---|---|---|---|
+| `trg_push_leitura_critica` | `nucleo.historico_operacional` (`AFTER INSERT`) | um valor da linha está **fora da faixa segura** do cadastro (`nucleo.sensor_reator`) e não estava fora na linha anterior do mesmo reator | `ALARME_EMITIDO` |
+| | | `sensores_em_falha` não está vazia | `FALHA_SENSOR_DETECTADA` |
+| `trg_push_protocolo_contingencia` | `emergencia` (`AFTER UPDATE OF status`) | `status` passa a `PROTOCOLO_ATIVO` | `PROTOCOLO_CONTINGENCIA_ATIVADO` |
+| | | `status` sai de `PROTOCOLO_ATIVO` para `ENCERRADA` | `PROTOCOLO_CONTINGENCIA_ENCERRADO` |
+
+Detalhes que importam:
+
+- **O `pg_notify` leva só o tipo e a chave** (`reatorId`/`sequencia` ou `emergenciaId`). O front
+  trata tudo o que chega pelo SSE como o snapshot inteiro, então o Spring busca
+  `GET /api/estado` no núcleo (`app.nucleo-url`, padrão `http://localhost:8080`) e empurra esse
+  snapshot — mesmo formato do caminho H2, e o front não muda.
+- **Quem decide que a leitura é crítica é o banco.** A função `nucleo.tipos_fora_da_faixa` compara
+  os 4 valores da linha com `limite_minimo`/`limite_maximo` de `nucleo.sensor_reator` — mesma regra
+  do `AvaliadorFaixaSegura`: `valor < limite_minimo` ou `valor > limite_maximo`. O trigger não lê a
+  coluna `sensores_em_alarme` (o veredito do Java). Falha de sensor é diferente: é o sensor parar de
+  responder, não um valor, então ela vem da coluna `sensores_em_falha`.
+- **Valor que continua fora da faixa não repete o push.** O núcleo grava uma linha por ciclo de
+  leituras; o trigger avalia também a linha anterior do reator e só notifica o parâmetro que
+  *entrou* fora da faixa agora.
+- **Importação do CSV legado não notifica.** Na primeira vez em Postgres o núcleo importa o
+  histórico antigo (milhares de linhas, centenas fora da faixa) numa transação só, marcada com
+  `set_config('usina.importacao_legado', 'on', true)`; o trigger ignora as linhas dessa transação.
+  A marca é local à transação e some no commit.
+- **Contingência: o núcleo também escuta o banco.** No Postgres o `SincronizadorContingencia` não
+  consulta mais a Central a cada 1 s: o `OuvinteContingenciaBanco` faz `LISTEN` no mesmo canal e
+  sincroniza na hora em que chega um aviso de protocolo. A cada (re)conexão ele sincroniza antes de
+  escutar (o que mudou com a escuta fora não se perde), e se a Central não responder repete a cada
+  1 s até responder (falha segura). No H2 o polling de 1 s continua.
+- **O Spring ainda confere o snapshot da contingência.** O mesmo aviso chega ao Spring e ao núcleo ao
+  mesmo tempo; se o Spring pedir o snapshot antes de o núcleo sincronizar, ele ainda não mostra o
+  protocolo. Por isso, para os dois eventos de protocolo, o Spring repete a busca até o snapshot
+  refletir a mudança (dezenas de ms na prática; teto de 3 s).
+- **No `ApiEstadoMain`, o `EstadoAgregador` é inscrito antes do `HistoricoSubscriber`**: quando a
+  linha é gravada (e o trigger dispara), o snapshot já contém o alarme que a gerou.
+- **Sem fila para quem não escuta:** se a conexão do `LISTEN` cair, o `OuvinteGatilhoBanco`
+  reabre em 2 s; o que for notificado nesse intervalo se perde e chega pelo polling (até 2 s).
+- **Migração só do Postgres:** a pasta `db/vendor/postgresql` entra no Flyway apenas pelo
+  `application-postgres.yml`. Ela ocupa a **V9**; a próxima migração comum (`db/migration`) deve
+  ser **V10**.
+
+Limitações conhecidas:
+
+- O trigger avalia as linhas que o núcleo grava no histórico: a cada ciclo completo de leituras e a
+  cada mudança de condição. Com o tempo real ligado, um valor fora da faixa é avaliado pelo banco no
+  máximo um ciclo depois, mesmo que o Java não tenha emitido o alarme. Com o tempo real pausado, só
+  as transições gravam linha.
+- Falha de sensor só gera linha (e portanto push) depois que o reator já tem leitura dos 4
+  parâmetros RF-1 (regra do `HistoricoSubscriber`); antes disso ela chega pelo polling.
+- "Entrou fora da faixa" compara com a linha anterior do reator, qualquer que seja a origem dela. Se a
+  última linha importada do CSV legado de um reator estiver fora da faixa, a primeira leitura ao vivo
+  fora da faixa no mesmo parâmetro não avisa (só a próxima entrada, depois de voltar ao normal). Com
+  o CSV atual não acontece: ele só tem o R-01, e a última linha está dentro da faixa.
+- Push da ativação de protocolo feita enquanto a escuta do Spring está caindo/reconectando (até 2 s)
+  se perde; o núcleo recupera o estado ao reconectar e o front vê pelo polling.
+
+### 6.2 H2: encaminhador do barramento
+
+No H2 não há trigger nem `LISTEN/NOTIFY`. O gatilho é o `EncaminhadorEventosSpring` (lista em
+`TIPOS_CRITICOS`): uma leitura fora da faixa segura vira `ALARME_EMITIDO` no `AlarmeFacade`, e
+esse evento é encaminhado ao Spring no mesmo instante, sem esperar a próxima consulta.
 
 Como o `EventBus` vive no processo do `mvp/` e o Spring não tem referência a ele, há uma
 ponte entre os dois:
@@ -276,7 +358,7 @@ EventBus (mvp, 8080)
    └─ EncaminhadorEventosSpring   (assinante global; só repassa TIPOS_CRITICOS)
          └─ POST http://localhost:8081/api/eventos/publicar   {tipo, estado}
                └─ EventoPushController  (Spring, 8081)
-                     └─ SseEmitter  ->  EventSource no navegador
+                     └─ CanalSse  ->  EventSource no navegador
 ```
 
 O encaminhador é registrado **depois** do `EstadoAgregador`, porque o `EventBus` notifica
@@ -289,7 +371,7 @@ silêncio quando o Spring está fora do ar — com um único aviso no console.
 | Método | Rota | Descrição |
 |--------|------|-----------|
 | `GET` | `/api/eventos` | Fluxo `text/event-stream`. Exige sessão. O navegador abre com `EventSource(url, { withCredentials: true })` |
-| `POST` | `/api/eventos/publicar` | Ponte interna chamada pelo `mvp/`. Corpo `{tipo, estado}`. Só aceita chamada de loopback |
+| `POST` | `/api/eventos/publicar` | Ponte interna chamada pelo `mvp/` (só no H2; no Postgres a origem é o trigger). Corpo `{tipo, estado}`. Só aceita chamada de loopback |
 
 ### Formato de cada mensagem
 
