@@ -3,10 +3,13 @@ package br.edu.unipampa.usina.apiestado;
 import br.edu.unipampa.usina.historicooperacional.FiltroHistorico;
 import br.edu.unipampa.usina.historicooperacional.ResultadoConsulta;
 import br.edu.unipampa.usina.historicooperacional.ResumoDia;
+import br.edu.unipampa.usina.historicooperacional.ResumoOperacional;
 import br.edu.unipampa.usina.historicooperacional.SnapshotOperacional;
 
+import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Serializador JSON manual (Zero External Dependencies) da consulta ao histórico (RF16).
@@ -56,6 +59,79 @@ public final class HistoricoJson {
         }
         json.append("]}");
         return json.toString();
+    }
+
+    /** Issue #115 — resumo operacional do período (bloco do "Relatório do dia"). */
+    public static String escreverResumo(ResumoOperacional.Resumo r, FiltroHistorico filtro) {
+        StringBuilder json = new StringBuilder();
+        json.append('{');
+        json.append("\"filtro\":").append(filtro(filtro)).append(',');
+        json.append("\"leituras\":").append(r.leituras()).append(',');
+        json.append("\"primeiraLeitura\":").append(instante(r.primeiraLeitura())).append(',');
+        json.append("\"ultimaLeitura\":").append(instante(r.ultimaLeitura())).append(',');
+        json.append("\"lacunaSegundos\":").append(ResumoOperacional.LACUNA.toSeconds()).append(',');
+        json.append("\"reatores\":").append(papeis(r.reatores())).append(',');
+        json.append("\"parametros\":{");
+        int i = 0;
+        for (Map.Entry<String, ResumoOperacional.Estatistica> p : r.parametros().entrySet()) {
+            if (i++ > 0) {
+                json.append(',');
+            }
+            json.append(texto(p.getKey())).append(":{")
+                .append("\"minimo\":").append(p.getValue().minimo()).append(',')
+                .append("\"media\":").append(Math.round(p.getValue().media() * 100) / 100.0).append(',')
+                .append("\"maximo\":").append(p.getValue().maximo()).append('}');
+        }
+        json.append("},\"porStatus\":{");
+        i = 0;
+        for (Map.Entry<String, ResumoOperacional.StatusNoPeriodo> s : r.porStatus().entrySet()) {
+            if (i++ > 0) {
+                json.append(',');
+            }
+            json.append(texto(s.getKey())).append(":{")
+                .append("\"leituras\":").append(s.getValue().leituras()).append(',')
+                .append("\"segundos\":").append(s.getValue().segundos()).append('}');
+        }
+        json.append("},\"totalOcorrencias\":").append(r.totalOcorrencias()).append(',');
+        json.append("\"ocorrencias\":[");
+        for (i = 0; i < r.ocorrencias().size(); i++) {
+            ResumoOperacional.Ocorrencia o = r.ocorrencias().get(i);
+            if (i > 0) {
+                json.append(',');
+            }
+            json.append('{')
+                .append("\"reatorId\":").append(texto(o.reatorId())).append(',')
+                .append("\"inicio\":").append(instante(o.inicio())).append(',')
+                .append("\"fim\":").append(instante(o.fim())).append(',')
+                .append("\"piorStatus\":").append(texto(o.piorStatus())).append(',')
+                .append("\"sensores\":").append(papeis(o.sensores())).append(',')
+                .append("\"leituras\":").append(o.leituras()).append(',')
+                .append("\"emAndamento\":").append(o.emAndamento())
+                .append('}');
+        }
+        json.append("],\"leiturasComFalha\":").append(r.leiturasComFalha()).append(',');
+        json.append("\"sensoresComFalha\":").append(papeis(r.sensoresComFalha())).append(',');
+        json.append("\"totalTurnos\":").append(r.totalTurnos()).append(',');
+        json.append("\"turnos\":[");
+        for (i = 0; i < r.turnos().size(); i++) {
+            ResumoOperacional.Turno o = r.turnos().get(i);
+            if (i > 0) {
+                json.append(',');
+            }
+            json.append('{')
+                .append("\"nome\":").append(texto(o.nome())).append(',')
+                .append("\"origem\":").append(texto(o.origem().name())).append(',')
+                .append("\"inicio\":").append(instante(o.inicio())).append(',')
+                .append("\"fim\":").append(instante(o.fim())).append(',')
+                .append("\"leituras\":").append(o.leituras())
+                .append('}');
+        }
+        json.append("]}");
+        return json.toString();
+    }
+
+    private static String instante(Instant valor) {
+        return valor == null ? "null" : texto(valor.toString());
     }
 
     private static String filtro(FiltroHistorico filtro) {

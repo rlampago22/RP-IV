@@ -8,6 +8,7 @@ import br.edu.unipampa.usina.segurancaacesso.RegistroAcesso;
 import br.edu.unipampa.usina.historicooperacional.FiltroHistorico;
 import br.edu.unipampa.usina.historicooperacional.OperadorDeServico;
 import br.edu.unipampa.usina.historicooperacional.RegistroHistorico;
+import br.edu.unipampa.usina.historicooperacional.ResumoOperacional;
 import br.edu.unipampa.usina.historicooperacional.ResultadoConsulta;
 import br.edu.unipampa.usina.historicooperacional.SnapshotOperacional;
 import com.sun.net.httpserver.HttpExchange;
@@ -135,6 +136,7 @@ public final class ApiEstadoHttpServer {
         server.createContext("/api/historico", this::tratarHistorico);
         server.createContext("/api/historico/dias", this::tratarHistoricoDias);
         server.createContext("/api/historico/exportar", this::tratarExportarHistorico);
+        server.createContext("/api/historico/resumo", this::tratarResumoHistorico);
         server.createContext("/api/turno", this::tratarTurno);
         server.createContext("/api/turno/liberar", this::tratarLiberarTurno);
         server.createContext("/api/turno/sessao", this::tratarTurnoSessao);
@@ -475,6 +477,27 @@ public final class ApiEstadoHttpServer {
             FiltroHistorico filtro = filtroDe(parametrosDaQuery(exchange.getRequestURI().getRawQuery()));
             responder(exchange, 200, HistoricoJson.escreverDias(
                 historico.agruparPorDia(filtro, FUSO_OPERACAO), filtro, FUSO_OPERACAO));
+        } catch (FiltroHistorico.FiltroInvalidoException invalido) {
+            responder(exchange, 400, "{\"erro\":" + jsonTexto(invalido.getMessage()) + "}");
+        }
+    }
+
+    /**
+     * Issue #115 — resumo operacional do período para o "Relatório do dia": calculado sobre o
+     * conjunto completo (sem o limite da tela), mesmos filtros da consulta.
+     */
+    private void tratarResumoHistorico(HttpExchange exchange) throws IOException {
+        if (comCorsEPreflight(exchange, "GET")) {
+            return;
+        }
+        if (!"GET".equalsIgnoreCase(exchange.getRequestMethod())) {
+            responder(exchange, 405, "{\"erro\":\"metodo nao suportado\"}");
+            return;
+        }
+        try {
+            FiltroHistorico filtro = filtroDe(parametrosDaQuery(exchange.getRequestURI().getRawQuery()));
+            responder(exchange, 200, HistoricoJson.escreverResumo(
+                ResumoOperacional.calcular(historico.exportar(filtro)), filtro));
         } catch (FiltroHistorico.FiltroInvalidoException invalido) {
             responder(exchange, 400, "{\"erro\":" + jsonTexto(invalido.getMessage()) + "}");
         }

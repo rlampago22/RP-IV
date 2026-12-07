@@ -9,6 +9,7 @@ import br.edu.unipampa.usina.apiestado.ValidadorSessao;
 import br.edu.unipampa.usina.controlereator.ReatorFacade;
 import br.edu.unipampa.usina.historicooperacional.OperadorDeServico;
 import br.edu.unipampa.usina.historicooperacional.RegistroHistorico;
+import br.edu.unipampa.usina.historicooperacional.ResumoOperacional;
 import br.edu.unipampa.usina.historicooperacional.SnapshotOperacional;
 import br.edu.unipampa.usina.infraestruturaeventos.EventBus;
 import br.edu.unipampa.usina.infraestruturaeventos.EventoDominio;
@@ -207,6 +208,50 @@ public final class TestesApiHistorico {
                 "Apos liberar, a origem deve voltar a NAO_IDENTIFICADO.");
             exigir(!operadorDeServico.identificado(),
                 "Apos liberar, o holder nao deve ter operador identificado.");
+
+            // 21. Issue #115 — resumo do periodo, sobre o conjunto completo.
+            HttpResponse<String> resumo = get(cliente, base + "/resumo");
+            exigir(resumo.statusCode() == 200, "Resumo do periodo deve responder HTTP 200.");
+            String r = resumo.body();
+            exigir(r.contains("\"leituras\":5,"), "O resumo deve contar as 5 leituras semeadas.");
+            exigir(r.contains("\"temperatura\":{\"minimo\":309.0,\"media\":313.4,\"maximo\":325.0}"),
+                "Temperatura: minimo, media e maximo do periodo.");
+            exigir(r.contains("\"ESTAVEL\":{\"leituras\":3,\"segundos\":9}")
+                    && r.contains("\"ATENCAO\":{\"leituras\":1,\"segundos\":3}")
+                    && r.contains("\"CRITICO\":{\"leituras\":1,\"segundos\":0}"),
+                "Tempo por status: o intervalo vai para o status da leitura que o abre.");
+            exigir(r.contains("\"totalOcorrencias\":2"),
+                "Duas ocorrencias: a observacao do 3o ciclo e o alarme do ultimo.");
+            exigir(r.contains("\"piorStatus\":\"ATENCAO\",\"sensores\":[\"1:TEMPERATURA\"],\"leituras\":1,\"emAndamento\":false")
+                    && r.contains("\"piorStatus\":\"CRITICO\",\"sensores\":[\"2:PRESSAO\"],\"leituras\":1,\"emAndamento\":true"),
+                "Cada ocorrencia traz pior status, sensores e se seguia aberta no fim do periodo.");
+            exigir(r.contains("\"totalTurnos\":3")
+                    && r.indexOf("\"nome\":\"\"") < r.indexOf("\"nome\":\"Ana Operadora\"")
+                    && r.indexOf("\"nome\":\"Ana Operadora\"") < r.indexOf("\"nome\":\"Bruno Rocha\""),
+                "Quem operou: linha do tempo sem operador -> Ana -> Bruno, com o trecho sem nome visivel.");
+            exigir(r.contains("\"nome\":\"Ana Operadora\",\"origem\":\"DECLARADO_PELA_UI\",\"inicio\":\""
+                    + T0.plusSeconds(3) + "\",\"fim\":\"" + T0.plusSeconds(6) + "\",\"leituras\":2"),
+                "Cada turno traz inicio, fim e quantas leituras assinou.");
+            exigir(get(cliente, base + "/resumo?operador=ana").body().contains("\"leituras\":2,"),
+                "O resumo respeita os mesmos filtros da consulta.");
+            exigir(get(cliente, base + "/resumo?de=ontem").statusCode() == 400,
+                "Criterio invalido no resumo vira 400.");
+            exigir(get(cliente, base + "/resumo?limite=1").body().contains("\"leituras\":5,"),
+                "O resumo ignora o limite da tela: resumo de linhas cortadas sairia errado.");
+
+            // 22. Lacuna: nucleo parado nao vira tempo em alarme e separa as ocorrencias.
+            ResumoOperacional.Resumo comLacuna = ResumoOperacional.calcular(List.of(
+                linha(T0, 310.0, 155.0, 2.4, 1100.0, 1, false, "Ana Operadora"),
+                linha(T0.plusSeconds(3), 310.0, 155.0, 2.4, 1100.0, 1, false, "Ana Operadora"),
+                linha(T0.plus(Duration.ofHours(8)), 310.0, 155.0, 2.4, 1100.0, 1, false, "Ana Operadora")));
+            exigir(comLacuna.porStatus().get("CRITICO").segundos() == 3,
+                "As 8 h com o nucleo parado nao contam como tempo em alarme.");
+            exigir(comLacuna.totalOcorrencias() == 2,
+                "A lacuna encerra a ocorrencia: o alarme depois dela e outra ocorrencia.");
+            exigir(ResumoOperacional.calcular(List.of()).leituras() == 0,
+                "Periodo sem leitura devolve resumo vazio, sem erro.");
+            exigir(comLacuna.totalTurnos() == 2,
+                "A lacuna tambem encerra o turno: mesma pessoa, 8 h depois, e outro turno.");
 
             // 23. Turno pela sessao da Central (#115): o nome vem da Central, nao do pedido.
             String sessao = turno + "/sessao";
