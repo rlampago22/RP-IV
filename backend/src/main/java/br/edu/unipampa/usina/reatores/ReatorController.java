@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Issue #96 — tela Reatores. Só o Administrador do Sistema; incluir, ajustar, retirar e devolver à
+ * Issue #96 — tela Reatores. Só o Administrador do Sistema; incluir, ajustar, desativar e devolver à
  * operação mudam a usina e são ações críticas (digital, RNF08). Tudo por POST porque o CORS da Central
  * só libera GET/POST.
  */
@@ -65,8 +65,8 @@ public class ReatorController {
         return cadastro.ajustar(id, ajustes == null ? null : ajustes.sensores(), authentication.getName());
     }
 
-    @PostMapping("/{id}/retirar")
-    public Reator retirar(@PathVariable String id, Authentication authentication, HttpServletRequest request) {
+    @PostMapping("/{id}/desativar")
+    public Reator desativar(@PathVariable String id, Authentication authentication, HttpServletRequest request) {
         confirmacao.exigir(request);
         return cadastro.definirOperacao(id, false, authentication.getName());
     }

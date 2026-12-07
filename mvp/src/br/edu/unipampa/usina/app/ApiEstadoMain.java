@@ -103,7 +103,7 @@ public final class ApiEstadoMain {
         // Só publica enquanto o tempo real estiver ligado (POST /api/tempo-real/iniciar).
         simulador.iniciar();
 
-        // #96: reator incluído, ajustado ou retirado na tela Reatores (Central, 8081) entra aqui em
+        // #96: reator incluído, ajustado ou desativado na tela Reatores (Central, 8081) entra aqui em
         // até INTERVALO_CADASTRO, sem reiniciar o núcleo.
         new SincronizadorCadastroReatores(cadastro, eventBus, simulador, cadastrados, porId, servidor::atualizarReatores)
             .iniciar(INTERVALO_CADASTRO);

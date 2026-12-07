@@ -27,7 +27,7 @@ import java.util.function.Consumer;
  * <ul>
  *   <li><b>reator novo ou reativado</b>: cria a facade, entra no simulador e publica a leitura inicial;</li>
  *   <li><b>reator alterado</b>: troca os sensores (faixas) na facade e os setpoints no simulador;</li>
- *   <li><b>reator retirado</b>: sai do simulador e das rotas de cenário.</li>
+ *   <li><b>reator desativado</b>: sai do simulador e das rotas de cenário.</li>
  * </ul>
  * Cada mudança aplicada vira um {@link CadastroReatorAtualizado} no EventBus: a auditoria do núcleo
  * registra e o painel (EstadoAgregador) inclui ou tira o reator — ninguém precisa conhecer o cadastro.
@@ -91,7 +91,7 @@ public final class SincronizadorCadastroReatores {
         int mudancas = 0;
         for (String id : new ArrayList<>(aplicados.keySet())) {
             if (!lidos.containsKey(id)) {
-                retirar(id);
+                desativar(id);
                 mudancas++;
             }
         }
@@ -125,7 +125,7 @@ public final class SincronizadorCadastroReatores {
 
     private void alterar(ReatorCadastrado reator) {
         if (reator.setpoints().isEmpty()) {
-            retirar(reator.id());
+            desativar(reator.id());
             return;
         }
         ReatorFacade facade = facades.get(reator.id());
@@ -136,15 +136,15 @@ public final class SincronizadorCadastroReatores {
         System.out.println("[CADASTRO] " + reator.id() + ": faixas/setpoints atualizados.");
     }
 
-    private void retirar(String id) {
+    private void desativar(String id) {
         aplicados.remove(id);
         facades.remove(id);
         // Primeiro as rotas de cenário, depois o simulador (que só volta quando não há leitura a
         // caminho), por fim o evento: o painel tira o reator e nada o recoloca.
         aoMudarReatores.accept(Map.copyOf(facades));
         simulador.remover(id);
-        publicar(id, CadastroReatorAtualizado.Acao.RETIRADO, List.of());
-        System.out.println("[CADASTRO] " + id + " retirado de operação.");
+        publicar(id, CadastroReatorAtualizado.Acao.DESATIVADO, List.of());
+        System.out.println("[CADASTRO] " + id + " desativado.");
     }
 
     private void publicar(String id, CadastroReatorAtualizado.Acao acao, List<Sensor> sensores) {

@@ -9,7 +9,7 @@ import { IconCore } from '../components/icons.jsx'
  * Issue #96 — cadastro de reatores (Administrador do Sistema).
  *
  * A Central grava em `nucleo.reator` / `nucleo.sensor_reator`; o núcleo relê o cadastro a cada 2 s e
- * inclui, ajusta ou retira o reator sem reiniciar. A coluna "Painel" mostra quando a mudança já
+ * inclui, ajusta ou desativa o reator sem reiniciar. A coluna "Painel" mostra quando a mudança já
  * chegou ao monitoramento (o reator aparece ou some de `/api/estado`).
  */
 
@@ -143,13 +143,13 @@ export default function ReatoresPage({ usuario }) {
     }
   }
 
-  function retirar(reator) {
-    if (!window.confirm(`Retirar ${reator.nome} de operação? Ele sai do Monitoramento e da simulação; alarmes, histórico e auditoria dele continuam guardados.`)) return
-    executar(() => authApi.retirarReator(reator.id), (r) => `${r.nome} retirado de operação.`)
+  function desativar(reator) {
+    if (!window.confirm(`Desativar ${reator.nome}? Ele sai do Monitoramento e da simulação; alarmes, histórico e auditoria dele continuam guardados, e dá para reativar depois.`)) return
+    executar(() => authApi.desativarReator(reator.id), (r) => `${r.nome} desativado.`)
   }
 
   function reativar(reator) {
-    executar(() => authApi.reativarReator(reator.id), (r) => `${r.nome} devolvido à operação. Volta ao Monitoramento em até 2 s.`)
+    executar(() => authApi.reativarReator(reator.id), (r) => `${r.nome} reativado. Volta ao Monitoramento em até 2 s.`)
   }
 
   function alterarCampo(indice, campo, texto) {
@@ -168,7 +168,7 @@ export default function ReatoresPage({ usuario }) {
         Reatores da usina, com a faixa segura, a faixa de atenção e o ponto de operação (setpoint) de cada sensor.
         A simulação parte do setpoint; leitura fora da faixa de atenção acende o amarelo e fora do limite gera alarme.
         As mudanças valem <strong>sem reiniciar o núcleo</strong> (em até 2 s). Reator não é excluído, só sai de
-        operação: alarmes, histórico e auditoria continuam apontando para ele. Incluir, ajustar, retirar e reativar
+        operação: alarmes, histórico e auditoria continuam apontando para ele. Incluir, ajustar, desativar e reativar
         são ações críticas e pedem a sua digital.
       </p>
 
@@ -271,7 +271,7 @@ export default function ReatoresPage({ usuario }) {
                       </td>
                       <td>
                         <span className={`scada-pill ${reator.ativo ? 'ok' : 'warn'}`}>
-                          {reator.ativo ? 'EM OPERAÇÃO' : 'FORA DE OPERAÇÃO'}
+                          {reator.ativo ? 'EM OPERAÇÃO' : 'DESATIVADO'}
                         </span>
                       </td>
                       <td>
@@ -306,9 +306,9 @@ export default function ReatoresPage({ usuario }) {
                             className="scada-btn scada-btn-ghost"
                             disabled={ocupado || edicao !== null || reator.id === 'R-01'}
                             title={reator.id === 'R-01' ? 'O reator principal não sai de operação' : undefined}
-                            onClick={() => retirar(reator)}
+                            onClick={() => desativar(reator)}
                           >
-                            Retirar
+                            Desativar
                           </button>
                         ) : (
                           <button
@@ -317,7 +317,7 @@ export default function ReatoresPage({ usuario }) {
                             disabled={ocupado || edicao !== null}
                             onClick={() => reativar(reator)}
                           >
-                            Devolver à operação
+                            Reativar
                           </button>
                         )}
                       </td>

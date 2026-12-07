@@ -138,11 +138,11 @@ public final class EstadoAgregador implements IEventSubscriber {
     }
 
     /**
-     * Issue #96: reator retirado sai do painel (os alarmes dele ficam, são histórico); reator
+     * Issue #96: reator desativado sai do painel (os alarmes dele ficam, são histórico); reator
      * alterado perde o sensor que saiu do cadastro. Reator incluído aparece com a 1ª medição.
      */
     private void aplicarCadastro(CadastroReatorAtualizado cadastro) {
-        if (cadastro.acao() == CadastroReatorAtualizado.Acao.RETIRADO) {
+        if (cadastro.acao() == CadastroReatorAtualizado.Acao.DESATIVADO) {
             reatores.remove(cadastro.reatorId());
             return;
         }
