@@ -17,6 +17,7 @@ import br.edu.unipampa.usina.historicooperacional.HistoricoSubscriber;
 import br.edu.unipampa.usina.historicooperacional.OperadorDeServico;
 import br.edu.unipampa.usina.historicooperacional.RegistroHistorico;
 import br.edu.unipampa.usina.infraestruturaeventos.EventBus;
+import br.edu.unipampa.usina.persistencia.ConexaoBanco;
 
 import java.io.IOException;
 import java.time.Duration;
@@ -42,17 +43,28 @@ public final class ApiEstadoMain {
         RegistroAuditoria registro = RegistroAuditoria.abrirPadrao();
         new AuditoriaSubscriber(eventBus, registro);
 
+        // Antes do HistoricoSubscriber de propósito (#108): o EventBus chama os assinantes globais
+        // na ordem de inscrição. No Postgres, gravar a linha do histórico dispara o trigger de push
+        // e o Spring busca o snapshot na hora — ele já precisa trazer o alarme que gerou a linha.
+        EstadoAgregador estado = new EstadoAgregador(eventBus);
+
         RegistroHistorico historico = RegistroHistorico.abrirPadrao();
         OperadorDeServico operadorDeServico = new OperadorDeServico();
         new HistoricoSubscriber(eventBus, historico, operadorDeServico);
 
         AlarmeFacade alarmeFacade = new AlarmeFacade(eventBus, new AvaliadorFaixaSegura(), new AlarmeFactory());
         AcessoFacade acesso = new AcessoFacade(eventBus);
-        EstadoAgregador estado = new EstadoAgregador(eventBus);
 
-        // Depois do EstadoAgregador de propósito: o EventBus chama os assinantes globais na
-        // ordem de inscrição, então o snapshot encaminhado já inclui o evento que o disparou.
-        new EncaminhadorEventosSpring(eventBus, estado);
+        // Origem do push de dado crítico (#96/#108):
+        // - Postgres: o trigger do banco (CREATE TRIGGER + pg_notify, V9 do backend) avisa o Spring;
+        //   o núcleo não encaminha nada, senão o mesmo alarme chegaria duas vezes.
+        // - H2 (padrão, testes): não há trigger; o EncaminhadorEventosSpring encaminha o evento do
+        //   barramento. Inscrito depois do EstadoAgregador para o snapshot já incluir o evento.
+        if (ConexaoBanco.padrao().isPostgres()) {
+            System.out.println("[PUSH] Banco Postgres: o push critico sai do trigger do banco (pg_notify), nao do nucleo.");
+        } else {
+            new EncaminhadorEventosSpring(eventBus, estado);
+        }
 
         // #96: quais reatores existem, os sensores de cada um, as faixas e os setpoints vêm do
         // cadastro no banco (nucleo.reator / nucleo.sensor_reator), não mais do código.
@@ -95,12 +107,21 @@ public final class ApiEstadoMain {
         new SincronizadorCadastroReatores(cadastro, eventBus, simulador, cadastrados, porId, servidor::atualizarReatores)
             .iniciar(INTERVALO_CADASTRO);
 
-        // RF10 / #99: o protocolo de contingência é ativado na Central (8081, com digital). Aqui o
-        // núcleo consulta a Central a cada segundo e publica a ativação/encerramento no EventBus;
-        // o EstadoAgregador pausa a simulação e as rotas de rotina e novos acessos ficam travados.
+        // RF10 / #99: o protocolo de contingência é ativado na Central (8081, com digital). O núcleo
+        // busca os protocolos na Central e publica a ativação/encerramento no EventBus; o
+        // EstadoAgregador pausa a simulação e as rotas de rotina e novos acessos ficam travados.
+        // Quando buscar (#108):
+        // - Postgres: na hora em que o trigger do banco avisa (LISTEN), sem polling;
+        // - H2: não há LISTEN/NOTIFY, então consulta a cada segundo, como antes.
         acesso.bloquearDuranteContingencia(estado::isContingenciaAtiva);
         FonteHttpContingencia central = new FonteHttpContingencia();
-        new SincronizadorContingencia(eventBus, central).iniciar(Duration.ofSeconds(1));
+        SincronizadorContingencia sincronizador = new SincronizadorContingencia(eventBus, central);
+        ConexaoBanco bancoContingencia = ConexaoBanco.padrao();
+        if (bancoContingencia.isPostgres()) {
+            new OuvinteContingenciaBanco(bancoContingencia, sincronizador).iniciar();
+        } else {
+            sincronizador.iniciar(Duration.ofSeconds(1));
+        }
         System.out.println("[CONTINGENCIA] Acompanhando protocolos em " + central.getOrigem());
 
         System.out.println("[API ESTADO] " + reatores.size() + " reatores (cadastro em " + CadastroReatores.TABELA_REATOR

@@ -26,6 +26,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * consulta do front. Medição normal, observação, reconhecimento/resolução de alarme e acesso NÃO
  * são empurrados: o front busca {@code GET /api/estado} periodicamente.
  *
+ * <p><b>Só no H2 (issue #108):</b> com banco Postgres, a origem do push é o trigger do banco
+ * ({@code V9__trigger_push_critico.sql} no backend, {@code pg_notify}) e o {@code ApiEstadoMain} não
+ * cria este assinante. No H2 não há trigger, então o push continua saindo daqui.
+ *
  * <p>É mais um assinante global, como auditoria e histórico — quem publica o evento não
  * sabe que ele existe.
  *
