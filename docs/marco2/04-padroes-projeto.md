@@ -196,37 +196,53 @@ mas manteria uma única classe orquestrando apresentação, layout e ações. A
 refatoração deve extrair responsabilidades, não apenas reduzir o número de
 classes.
 
-### `ApiEstadoHttpServer.java` - extrair um Router/Front Controller
+### `ApiEstadoHttpServer.java` - Router/Front Controller (feito na #111)
 
-O servidor é citado na issue com aproximadamente 641 linhas; na revisão atual,
-ele tem 632 linhas conforme medição direta. Ele registra todas as rotas, mas
-também implementa parsing de parâmetros, CORS, validação de métodos, respostas
-HTTP e regras específicas de estado, cenário, alarme, acesso e histórico.
+O servidor era citado na issue com aproximadamente 641 linhas e tinha 632 na
+revisão de 23/11; com o cadastro de reatores (#96) chegou a 682. Ele registrava
+13 rotas, cada uma em um `tratarXxx` que repetia CORS, preflight `OPTIONS` e
+validação de método, além de misturar parsing de parâmetros, montagem de JSON e
+regras de estado, cenário, alarme, acesso e histórico.
 
-Migração recomendada:
+Refatoração aplicada (issue #111):
 
-- Criar um **Front Controller/Router** que decide a rota e delega.
-- Criar handlers ou commands por recurso:
-  `EstadoHandler`, `CenarioHandler`, `AlarmeHandler`,
-  `HistoricoHandler`, `AcessoHandler` e `AuditoriaHandler`.
-- Usar uma `HttpRequestHandler` comum para método e CORS, com handlers
-  específicos registrados por padrão de URL.
-- Separar leitura de parâmetros e serialização JSON da regra de domínio.
+- **Front Controller/Router:** `apiestado/http/RoteadorHttp` é o único
+  `HttpHandler` do servidor (contexto `/api/`). Ele escolhe a rota pelo caminho
+  (expressão regular) e pelo método e cuida, uma vez só, de CORS, preflight
+  (204), método errado (405), rota desconhecida (404) e exceção não tratada
+  (500 em JSON, sem derrubar a conexão).
+- **Handlers por recurso (Command/Strategy por rota):** `EstadoHandler`,
+  `CenarioHandler`, `AlarmeHandler`, `HistoricoHandler`, `AcessoHandler`,
+  `AuditoriaHandler` e `TurnoHandler`. Cada um implementa `RecursoHttp` e
+  registra as próprias rotas (Route Registry); adicionar um endpoint não mexe no
+  roteador nem nos outros handlers.
+- **Leitura de parâmetros separada da regra:** `Requisicao` esconde o
+  `HttpExchange`; `ParametrosHttp` lê query string e campos do corpo;
+  `ParametrosHistorico` converte a query em `FiltroHistorico`.
+- **Serialização separada:** `AcessoJson`, `AuditoriaJson` e `TurnoJson`, ao
+  lado dos já existentes `EstadoJson` e `HistoricoJson`; `http/Json` escapa
+  texto.
+- **Modo de contingência:** a resposta 423 ficou em `BloqueioContingencia`,
+  usada por `EstadoHandler` (ligar tempo real) e `CenarioHandler`.
+- `ApiEstadoHttpServer` virou só a montagem (107 linhas): cria os handlers,
+  registra-os no roteador e liga o servidor. Construtores, `registrarReatores`,
+  `atualizarReatores`, `iniciar` e `parar` continuam com a mesma assinatura.
 
-Esse desenho utiliza Strategy/Command em vez de transformar o arquivo em várias
-fachadas. Estratégias por rota permitem adicionar/remover endpoints sem aumentar
-o switch central. A composição por Route Registry é mais coerente com o JDK
-`HttpServer` e permite testes unitários dos handlers sem abrir porta HTTP.
+O desenho usa Strategy/Command em vez de transformar o arquivo em várias
+fachadas. A composição por Route Registry é coerente com o JDK `HttpServer`, e o
+roteador pode ser testado sozinho, sem o domínio (`TestesRoteadorHttp`).
 
 ## 6. Métrica e risco da refatoração
 
-Os números atuais foram obtidos diretamente dos arquivos desta revisão:
+Os números atuais foram obtidos diretamente dos arquivos (06/12/2026):
 
-- `SistemaMvpUI.java`: 1.002 linhas.
-- `ApiEstadoHttpServer.java`: 632 linhas.
+- `SistemaMvpUI.java`: 1.179 linhas (1.002 na revisão de 23/11).
+- `ApiEstadoHttpServer.java`: 107 linhas depois da #111 (682 antes dela). As
+  rotas foram para 7 handlers de 39 a 120 linhas cada; o roteador e o apoio
+  HTTP (`apiestado/http/`) somam cerca de 300 linhas.
 
 Os números usados na issue eram estimativas anteriores de 1.178 linhas e
-641 linhas. Como o código evoluiu desde o registro da issue, a revisão atual
+641 linhas. Como o código evoluiu desde o registro da issue, a medição direta
 deve prevalecer para a situação do repositório.
 
 Não basta dividir por quantidade de linhas: o principal defeito é a mistura de
@@ -238,7 +254,7 @@ devem ser preservados:
 - o ciclo `ATIVO -> RECONHECIDO -> RESOLVIDO`;
 - a cadeia de auditoria;
 - o modo de contingência;
-- as 7 suítes do núcleo e o build do frontend.
+- as suítes do núcleo (11 desde a #111, com `TestesRoteadorHttp`) e o build do frontend.
 
 ## 7. Conclusão para apresentação
 
