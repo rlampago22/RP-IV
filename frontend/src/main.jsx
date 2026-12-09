@@ -21,6 +21,7 @@ import { EstadoProvider, useEstado } from './state/EstadoContext.jsx'
 import { HistoricoProvider } from './state/HistoricoContext.jsx'
 import { buscaDoReator } from './state/reatorSelecionado.js'
 import { authApi } from './services/authApi.js'
+import { liberarTurno, useTurnoDaSessao } from './services/turno.js'
 import ConfirmacaoAlarme from './components/ConfirmacaoAlarme.jsx'
 import {
   AtomLogo,
@@ -151,6 +152,7 @@ function App() {
           <Shell
             usuario={usuario}
             onLogout={async () => {
+              await liberarTurno()
               await authApi.logout()
               setUsuario(null)
             }}
@@ -163,6 +165,7 @@ function App() {
 
 function Shell({ usuario, onLogout }) {
   const { estado, origemMock, erroApi, reconhecerAlarme } = useEstado()
+  const turno = useTurnoDaSessao()
   const [acaoPendente, setAcaoPendente] = useState(null)
   const { search } = useLocation()
   const buscaMenu = buscaDoReator(search)
@@ -204,6 +207,14 @@ function Shell({ usuario, onLogout }) {
             <strong>{usuario.nome}</strong>
             <span>{usuario.papeis.map((papel) => papel.replaceAll('_', ' ')).join(' · ')}</span>
           </div>
+          {!turno.registrado && !origemMock && (
+            <span
+              className="scada-pill warn"
+              title={`As leituras estão sendo gravadas sem operador. ${turno.erro ?? ''}`}
+            >
+              TURNO NÃO REGISTRADO
+            </span>
+          )}
           {origemMock && (
             <span className="scada-pill warn">MOCK · rode mvp/4-EXECUTAR-API-ESTADO.bat</span>
           )}

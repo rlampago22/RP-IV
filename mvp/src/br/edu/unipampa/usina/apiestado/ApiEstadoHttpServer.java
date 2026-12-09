@@ -28,15 +28,19 @@ import java.util.function.Consumer;
  *   <li>{@link AlarmeHandler} — {@code /api/alarmes/{id}/reconhecer|resolver}</li>
  *   <li>{@link AuditoriaHandler} — {@code /api/auditoria/integridade}</li>
  *   <li>{@link AcessoHandler} — {@code /api/acesso/solicitar|registros}</li>
- *   <li>{@link HistoricoHandler} — {@code /api/historico}, {@code /dias}, {@code /exportar}</li>
- *   <li>{@link TurnoHandler} — {@code /api/turno}, {@code /api/turno/liberar}</li>
+ *   <li>{@link HistoricoHandler} — {@code /api/historico}, {@code /dias}, {@code /resumo}, {@code /exportar}</li>
+ *   <li>{@link TurnoHandler} — {@code /api/turno}, {@code /api/turno/liberar}, {@code /api/turno/sessao}</li>
  * </ul>
  */
 public final class ApiEstadoHttpServer {
     private final int porta;
     private final CenarioHandler cenarios;
+    private final TurnoHandler turno;
     private final RoteadorHttp roteador;
     private HttpServer server;
+    /** Origem da tela autorizada a mandar o cookie de sessão (CORS com credenciais não aceita "*"). */
+    private volatile String origemTela = System.getProperty("usina.ui.origem",
+        System.getenv().getOrDefault("USINA_UI_ORIGEM", "http://localhost:5173"));
 
     public ApiEstadoHttpServer(
         EstadoAgregador estado,
@@ -64,14 +68,16 @@ public final class ApiEstadoHttpServer {
         this.porta = porta;
         BloqueioContingencia bloqueio = new BloqueioContingencia(estado);
         this.cenarios = new CenarioHandler(estado, reator, bloqueio);
+        this.turno = new TurnoHandler(operadorDeServico);
         this.roteador = new RoteadorHttp()
+            .permitirCredenciais(origemTela)
             .registrar(new EstadoHandler(estado, bloqueio))
             .registrar(cenarios)
             .registrar(new AlarmeHandler(estado, alarmes, reator))
             .registrar(new AuditoriaHandler(auditoria))
             .registrar(new AcessoHandler(acesso))
             .registrar(new HistoricoHandler(historico))
-            .registrar(new TurnoHandler(operadorDeServico));
+            .registrar(turno);
     }
 
     /**
@@ -89,6 +95,19 @@ public final class ApiEstadoHttpServer {
     /** Issue #96: o cadastro mudou com o núcleo no ar — cenário em reator desativado passa a dar 404. */
     public void atualizarReatores(Map<String, ReatorFacade> reatores) {
         cenarios.atualizarReatores(reatores);
+    }
+
+    /**
+     * Issue #115 — liga a validação de sessão do turno (ver {@link ValidadorSessao}): a partir
+     * daqui {@code /api/turno/sessao} confirma o dono do cookie na Central em vez de responder 503.
+     * {@code origemTela}, se não nula/branca, substitui a origem autorizada no CORS com credenciais.
+     */
+    public void usarValidadorSessao(ValidadorSessao validador, String origemTela) {
+        turno.usarValidadorSessao(validador);
+        if (origemTela != null && !origemTela.isBlank()) {
+            this.origemTela = origemTela;
+        }
+        roteador.permitirCredenciais(this.origemTela);
     }
 
     public void iniciar() throws IOException {

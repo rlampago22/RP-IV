@@ -6,6 +6,7 @@ import br.edu.unipampa.usina.apiestado.http.Requisicao;
 import br.edu.unipampa.usina.apiestado.http.RoteadorHttp;
 import br.edu.unipampa.usina.historicooperacional.FiltroHistorico;
 import br.edu.unipampa.usina.historicooperacional.RegistroHistorico;
+import br.edu.unipampa.usina.historicooperacional.ResumoOperacional;
 import br.edu.unipampa.usina.historicooperacional.SnapshotOperacional;
 
 import java.io.IOException;
@@ -14,8 +15,10 @@ import java.time.ZoneId;
 
 /**
  * Histórico operacional: {@code GET /api/historico} (RF16, consulta filtrada),
- * {@code GET /api/historico/dias} (resumo por dia e operador) e
- * {@code GET /api/historico/exportar} (RF17, CSV). Filtro inválido → 400.
+ * {@code GET /api/historico/dias} (resumo por dia e operador),
+ * {@code GET /api/historico/resumo} (RF16/#115, resumo do período: temperatura, tempo por
+ * status, ocorrências e turnos) e {@code GET /api/historico/exportar} (RF17, CSV). Filtro
+ * inválido → 400.
  */
 final class HistoricoHandler implements RecursoHttp {
     /** Fuso do relatório de operação: o dia do histórico é o dia local, não o dia UTC. */
@@ -32,6 +35,7 @@ final class HistoricoHandler implements RecursoHttp {
         roteador
             .get("/api/historico", comFiltroValidado(this::consultar))
             .get("/api/historico/dias", comFiltroValidado(this::dias))
+            .get("/api/historico/resumo", comFiltroValidado(this::resumo))
             .get("/api/historico/exportar", comFiltroValidado(this::exportar));
     }
 
@@ -46,6 +50,13 @@ final class HistoricoHandler implements RecursoHttp {
         FiltroHistorico filtro = ParametrosHistorico.filtro(requisicao.parametros());
         requisicao.responderJson(200, HistoricoJson.escreverDias(
             historico.agruparPorDia(filtro, FUSO_OPERACAO), filtro, FUSO_OPERACAO));
+    }
+
+    /** Issue #115 — resumo do período (temperatura, tempo por status, ocorrências e turnos). */
+    private void resumo(Requisicao requisicao) throws IOException {
+        FiltroHistorico filtro = ParametrosHistorico.filtro(requisicao.parametros());
+        requisicao.responderJson(200, HistoricoJson.escreverResumo(
+            ResumoOperacional.calcular(historico.exportar(filtro)), filtro));
     }
 
     /** Baixa o recorte filtrado como CSV, no mesmo formato do arquivo persistido. */

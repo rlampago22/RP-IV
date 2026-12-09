@@ -35,16 +35,32 @@ public final class RoteadorHttp implements HttpHandler {
         void tratar(Requisicao requisicao) throws IOException;
     }
 
-    private record Rota(String metodo, Pattern caminho, Acao acao) {}
+    private record Rota(String metodo, Pattern caminho, Acao acao, boolean comCredenciais) {}
 
     private final List<Rota> rotas = new ArrayList<>();
+    /** Origem autorizada nas rotas {@link #postComCredenciais}; nula = nenhuma rota libera credenciais. */
+    private volatile String origemComCredenciais;
 
     public RoteadorHttp get(String caminho, Acao acao) {
-        return registrar("GET", caminho, acao);
+        return registrar("GET", caminho, acao, false);
     }
 
     public RoteadorHttp post(String caminho, Acao acao) {
-        return registrar("POST", caminho, acao);
+        return registrar("POST", caminho, acao, false);
+    }
+
+    /**
+     * Rota que recebe o cookie de sessão: com credenciais o navegador exige a origem exata (nunca
+     * "*"), então só a origem passada para {@link #permitirCredenciais(String)} é autorizada.
+     */
+    public RoteadorHttp postComCredenciais(String caminho, Acao acao) {
+        return registrar("POST", caminho, acao, true);
+    }
+
+    /** Origem da tela autorizada a mandar cookie nas rotas registradas com {@link #postComCredenciais}. */
+    public RoteadorHttp permitirCredenciais(String origem) {
+        this.origemComCredenciais = origem;
+        return this;
     }
 
     public RoteadorHttp registrar(RecursoHttp recurso) {
@@ -52,8 +68,8 @@ public final class RoteadorHttp implements HttpHandler {
         return this;
     }
 
-    private synchronized RoteadorHttp registrar(String metodo, String caminho, Acao acao) {
-        rotas.add(new Rota(metodo, Pattern.compile("^" + caminho + "$"), acao));
+    private synchronized RoteadorHttp registrar(String metodo, String caminho, Acao acao, boolean comCredenciais) {
+        rotas.add(new Rota(metodo, Pattern.compile("^" + caminho + "$"), acao, comCredenciais));
         return this;
     }
 
@@ -73,12 +89,14 @@ public final class RoteadorHttp implements HttpHandler {
         Set<String> metodosDoCaminho = new LinkedHashSet<>();
         Rota escolhida = null;
         Matcher trechos = null;
+        boolean comCredenciais = false;
         for (Rota rota : rotasRegistradas()) {
             Matcher matcher = rota.caminho().matcher(caminho);
             if (!matcher.matches()) {
                 continue;
             }
             metodosDoCaminho.add(rota.metodo());
+            comCredenciais = comCredenciais || rota.comCredenciais();
             if (escolhida == null && rota.metodo().equals(metodo)) {
                 escolhida = rota;
                 trechos = matcher;
@@ -86,7 +104,7 @@ public final class RoteadorHttp implements HttpHandler {
         }
 
         Requisicao requisicao = new Requisicao(exchange, trechos);
-        adicionarCors(exchange, metodosDoCaminho);
+        adicionarCors(exchange, metodosDoCaminho, comCredenciais);
         if (metodosDoCaminho.isEmpty()) {
             requisicao.responderJson(404, "{\"erro\":\"rota nao encontrada\"}");
             return;
@@ -122,12 +140,25 @@ public final class RoteadorHttp implements HttpHandler {
         return caminho;
     }
 
-    private static void adicionarCors(HttpExchange exchange, Set<String> metodosDoCaminho) {
+    private void adicionarCors(HttpExchange exchange, Set<String> metodosDoCaminho, boolean comCredenciais) {
         List<String> permitidos = new ArrayList<>(metodosDoCaminho);
         if (permitidos.isEmpty()) {
             permitidos.add("GET");
         }
         permitidos.add("OPTIONS");
+        if (comCredenciais) {
+            exchange.getResponseHeaders().add("Vary", "Origin");
+            String origem = exchange.getRequestHeaders().getFirst("Origin");
+            String permitida = origemComCredenciais;
+            if (origem == null || permitida == null || !origem.equals(permitida)) {
+                return;
+            }
+            exchange.getResponseHeaders().add("Access-Control-Allow-Origin", origem);
+            exchange.getResponseHeaders().add("Access-Control-Allow-Credentials", "true");
+            exchange.getResponseHeaders().add("Access-Control-Allow-Methods", String.join(", ", permitidos));
+            exchange.getResponseHeaders().add("Access-Control-Allow-Headers", "Content-Type");
+            return;
+        }
         exchange.getResponseHeaders().add("Access-Control-Allow-Origin", "*");
         exchange.getResponseHeaders().add("Access-Control-Allow-Methods", String.join(", ", permitidos));
         exchange.getResponseHeaders().add("Access-Control-Allow-Headers", "Content-Type");

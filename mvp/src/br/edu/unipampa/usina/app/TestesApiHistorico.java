@@ -5,9 +5,11 @@ import br.edu.unipampa.usina.alarmes.AlarmeFactory;
 import br.edu.unipampa.usina.alarmes.AvaliadorFaixaSegura;
 import br.edu.unipampa.usina.apiestado.ApiEstadoHttpServer;
 import br.edu.unipampa.usina.apiestado.EstadoAgregador;
+import br.edu.unipampa.usina.apiestado.ValidadorSessao;
 import br.edu.unipampa.usina.controlereator.ReatorFacade;
 import br.edu.unipampa.usina.historicooperacional.OperadorDeServico;
 import br.edu.unipampa.usina.historicooperacional.RegistroHistorico;
+import br.edu.unipampa.usina.historicooperacional.ResumoOperacional;
 import br.edu.unipampa.usina.historicooperacional.SnapshotOperacional;
 import br.edu.unipampa.usina.infraestruturaeventos.EventBus;
 import br.edu.unipampa.usina.infraestruturaeventos.EventoDominio;
@@ -19,7 +21,13 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import com.sun.net.httpserver.HttpServer;
+import java.net.InetSocketAddress;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.List;
 
 /**
@@ -201,6 +209,103 @@ public final class TestesApiHistorico {
             exigir(!operadorDeServico.identificado(),
                 "Apos liberar, o holder nao deve ter operador identificado.");
 
+            // 21. Issue #115 — resumo do periodo, sobre o conjunto completo.
+            HttpResponse<String> resumo = get(cliente, base + "/resumo");
+            exigir(resumo.statusCode() == 200, "Resumo do periodo deve responder HTTP 200.");
+            String r = resumo.body();
+            exigir(r.contains("\"leituras\":5,"), "O resumo deve contar as 5 leituras semeadas.");
+            exigir(r.contains("\"temperatura\":{\"minimo\":309.0,\"media\":313.4,\"maximo\":325.0}"),
+                "Temperatura: minimo, media e maximo do periodo.");
+            exigir(r.contains("\"ESTAVEL\":{\"leituras\":3,\"segundos\":9}")
+                    && r.contains("\"ATENCAO\":{\"leituras\":1,\"segundos\":3}")
+                    && r.contains("\"CRITICO\":{\"leituras\":1,\"segundos\":0}"),
+                "Tempo por status: o intervalo vai para o status da leitura que o abre.");
+            exigir(r.contains("\"totalOcorrencias\":2"),
+                "Duas ocorrencias: a observacao do 3o ciclo e o alarme do ultimo.");
+            exigir(r.contains("\"piorStatus\":\"ATENCAO\",\"sensores\":[\"1:TEMPERATURA\"],\"leituras\":1,\"emAndamento\":false")
+                    && r.contains("\"piorStatus\":\"CRITICO\",\"sensores\":[\"2:PRESSAO\"],\"leituras\":1,\"emAndamento\":true"),
+                "Cada ocorrencia traz pior status, sensores e se seguia aberta no fim do periodo.");
+            exigir(r.contains("\"totalTurnos\":3")
+                    && r.indexOf("\"nome\":\"\"") < r.indexOf("\"nome\":\"Ana Operadora\"")
+                    && r.indexOf("\"nome\":\"Ana Operadora\"") < r.indexOf("\"nome\":\"Bruno Rocha\""),
+                "Quem operou: linha do tempo sem operador -> Ana -> Bruno, com o trecho sem nome visivel.");
+            exigir(r.contains("\"nome\":\"Ana Operadora\",\"origem\":\"DECLARADO_PELA_UI\",\"inicio\":\""
+                    + T0.plusSeconds(3) + "\",\"fim\":\"" + T0.plusSeconds(6) + "\",\"leituras\":2"),
+                "Cada turno traz inicio, fim e quantas leituras assinou.");
+            exigir(get(cliente, base + "/resumo?operador=ana").body().contains("\"leituras\":2,"),
+                "O resumo respeita os mesmos filtros da consulta.");
+            exigir(get(cliente, base + "/resumo?de=ontem").statusCode() == 400,
+                "Criterio invalido no resumo vira 400.");
+            exigir(get(cliente, base + "/resumo?limite=1").body().contains("\"leituras\":5,"),
+                "O resumo ignora o limite da tela: resumo de linhas cortadas sairia errado.");
+
+            // 22. Lacuna: nucleo parado nao vira tempo em alarme e separa as ocorrencias.
+            ResumoOperacional.Resumo comLacuna = ResumoOperacional.calcular(List.of(
+                linha(T0, 310.0, 155.0, 2.4, 1100.0, 1, false, "Ana Operadora"),
+                linha(T0.plusSeconds(3), 310.0, 155.0, 2.4, 1100.0, 1, false, "Ana Operadora"),
+                linha(T0.plus(Duration.ofHours(8)), 310.0, 155.0, 2.4, 1100.0, 1, false, "Ana Operadora")));
+            exigir(comLacuna.porStatus().get("CRITICO").segundos() == 3,
+                "As 8 h com o nucleo parado nao contam como tempo em alarme.");
+            exigir(comLacuna.totalOcorrencias() == 2,
+                "A lacuna encerra a ocorrencia: o alarme depois dela e outra ocorrencia.");
+            exigir(ResumoOperacional.calcular(List.of()).leituras() == 0,
+                "Periodo sem leitura devolve resumo vazio, sem erro.");
+            exigir(comLacuna.totalTurnos() == 2,
+                "A lacuna tambem encerra o turno: mesma pessoa, 8 h depois, e outro turno.");
+
+            // 23. Turno pela sessao da Central (#115): o nome vem da Central, nao do pedido.
+            String sessao = turno + "/sessao";
+            exigir(postCom(cliente, sessao, "JSESSIONID=valida", null).statusCode() == 503,
+                "Sem validador configurado, a rota de sessao responde 503.");
+            HttpServer central = centralFalsa();
+            try {
+                String origemTela = "http://localhost:5173";
+                servidor.usarValidadorSessao(
+                    ValidadorSessao.http("http://localhost:" + central.getAddress().getPort()), origemTela);
+
+                exigir(postCom(cliente, sessao, null, origemTela).statusCode() == 401,
+                    "Sem cookie de sessao, 401.");
+                exigir(postCom(cliente, sessao, "JSESSIONID=forjada", origemTela).statusCode() == 401,
+                    "Cookie que a Central nao reconhece, 401.");
+                exigir(postCom(cliente, sessao, "JSESSIONID=guarda", origemTela).statusCode() == 403,
+                    "Perfil fora da operacao (guarda) nao assume turno: 403.");
+                exigir(!operadorDeServico.identificado(),
+                    "Nenhuma tentativa recusada identifica operador.");
+
+                HttpResponse<String> valida = postCom(cliente, sessao + "?operador=Nome%20Forjado", "JSESSIONID=valida", origemTela);
+                exigir(valida.statusCode() == 200, "Sessao valida assume o turno: 200.");
+                exigir(operadorDeServico.nome().equals("José Operador")
+                        && operadorDeServico.origem() == OperadorDeServico.Origem.SESSAO_VALIDADA,
+                    "O nome vem da Central (com acento), nao da query; origem SESSAO_VALIDADA.");
+                exigir(origemTela.equals(valida.headers().firstValue("Access-Control-Allow-Origin").orElse(""))
+                        && "true".equals(valida.headers().firstValue("Access-Control-Allow-Credentials").orElse("")),
+                    "CORS com credenciais so para a origem da tela, nunca '*'.");
+                exigir(postCom(cliente, sessao, "JSESSIONID=valida", "http://intruso.local")
+                        .headers().firstValue("Access-Control-Allow-Origin").isEmpty(),
+                    "Outra origem nao recebe permissao de CORS.");
+            } finally {
+                central.stop(0);
+            }
+            exigir(postCom(cliente, sessao, "JSESSIONID=valida", null).statusCode() == 503,
+                "Central fora do ar: 503, e nao 401 (nao saber nao e sessao invalida).");
+            post(cliente, turno + "/liberar");
+
+            // 24. Sessao validada vence sem renovacao; declarada nao.
+            RelogioDeTeste relogio = new RelogioDeTeste(T0);
+            OperadorDeServico comValidade = new OperadorDeServico(relogio);
+            comValidade.identificar("Ana Operadora", List.of("OPERADOR_REATOR"), OperadorDeServico.Origem.SESSAO_VALIDADA);
+            relogio.avancar(Duration.ofSeconds(60));
+            comValidade.identificar("Ana Operadora", List.of("OPERADOR_REATOR"), OperadorDeServico.Origem.SESSAO_VALIDADA);
+            relogio.avancar(Duration.ofSeconds(60));
+            exigir(comValidade.identificado() && comValidade.identificadoEm().equals(T0),
+                "Renovar dentro da validade mantem o turno e o inicio original.");
+            relogio.avancar(OperadorDeServico.VALIDADE_SESSAO);
+            exigir(!comValidade.identificado() && comValidade.atual().nome().isEmpty(),
+                "Sem renovacao por mais que a validade, o turno volta a nao identificado.");
+            comValidade.identificar("Ana Operadora", List.of(), OperadorDeServico.Origem.DECLARADO_PELA_UI);
+            relogio.avancar(Duration.ofHours(1));
+            exigir(comValidade.identificado(), "Turno declarado (rota antiga) nao tem validade.");
+
             System.out.println("\n[SUCESSO] Consulta HTTP do historico + turno (RF16 fase 2) passou com 100% de exito!");
         } finally {
             servidor.parar();
@@ -251,6 +356,65 @@ public final class TestesApiHistorico {
         return cliente.send(
             HttpRequest.newBuilder(URI.create(url)).POST(HttpRequest.BodyPublishers.noBody()).build(),
             HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static HttpResponse<String> postCom(HttpClient cliente, String url, String cookie, String origem)
+        throws Exception {
+        HttpRequest.Builder pedido = HttpRequest.newBuilder(URI.create(url)).POST(HttpRequest.BodyPublishers.noBody());
+        if (cookie != null) pedido.header("Cookie", cookie);
+        if (origem != null) pedido.header("Origin", origem);
+        return cliente.send(pedido.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    /** Imita o {@code GET /api/auth/me} da Central: 200 para "valida" e "guarda", 401 no resto. */
+    private static HttpServer centralFalsa() throws IOException {
+        HttpServer central = HttpServer.create(new InetSocketAddress(obterPortaLivre()), 0);
+        central.createContext("/api/auth/me", troca -> {
+            String cookie = troca.getRequestHeaders().getFirst("Cookie");
+            String corpo = null;
+            if ("JSESSIONID=valida".equals(cookie)) {
+                corpo = "{\"nome\":\"Jos\\u00e9 Operador\",\"email\":\"jose@usina.local\","
+                    + "\"papeis\":[\"OPERADOR_REATOR\"],\"biometriaCadastrada\":false}";
+            } else if ("JSESSIONID=guarda".equals(cookie)) {
+                corpo = "{\"nome\":\"Guarda\",\"email\":\"guarda@usina.local\",\"papeis\":[\"GUARDA_ACESSO\"],"
+                    + "\"biometriaCadastrada\":false}";
+            }
+            byte[] bytes = (corpo == null ? "" : corpo).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            troca.sendResponseHeaders(corpo == null ? 401 : 200, corpo == null ? -1 : bytes.length);
+            if (corpo != null) {
+                troca.getResponseBody().write(bytes);
+            }
+            troca.close();
+        });
+        central.start();
+        return central;
+    }
+
+    private static final class RelogioDeTeste extends Clock {
+        private Instant agora;
+
+        RelogioDeTeste(Instant inicio) {
+            this.agora = inicio;
+        }
+
+        void avancar(Duration quanto) {
+            agora = agora.plus(quanto);
+        }
+
+        @Override
+        public Instant instant() {
+            return agora;
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zona) {
+            return this;
+        }
     }
 
     private static int obterPortaLivre() throws IOException {

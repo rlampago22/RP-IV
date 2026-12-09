@@ -35,6 +35,11 @@ public final class Requisicao {
         return parametros().get(nome);
     }
 
+    /** Cabeçalho da requisição (ex.: {@code Cookie}); {@code null} se ausente. */
+    public String cabecalho(String nome) {
+        return exchange.getRequestHeaders().getFirst(nome);
+    }
+
     public Map<String, String> parametros() {
         if (parametros == null) {
             parametros = ParametrosHttp.daQuery(exchange.getRequestURI().getRawQuery());

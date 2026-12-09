@@ -79,6 +79,7 @@ Os dois pendentes (RF05 e RF08) são proposta de Álvaro para fechar o Must sob 
 | — | Banco além do núcleo: réplica/backup automatizado, PostgreSQL como padrão da demo | Evolução pós-demo; o Must já exige banco para os dados do núcleo (ver critérios de persistência) |
 | RF16 | Consultar histórico operacional (filtros por data e faixa) | Realiza a cláusula "para consulta" do RF02, nunca entregue — implementado por Bruno (PR #71), proposta pendente de aprovação do grupo para promover a Should |
 | RF17 | Exportar histórico consultado em CSV | Completa a consulta; CSV mantém zero dependência externa — mesma proposta do PR #71 |
+| — | Livro de turno no relatório do dia (issue #115): registros escritos pelos operadores (passagem de turno, motivo de alerta, teste realizado, aviso), salvos na Central com o autor da sessão, append-only, consultáveis por dia e reator e impressos/PDF com os gráficos do histórico | Substitui o relatório fictício da tela Histórico. Complementa o RF16/RF17 com o que o sistema não deriva sozinho (o relato humano), sem misturá-lo ao histórico derivado do EventBus (RNF03). Proposta de Bruno, pendente de aprovação do grupo |
 
 ---
 
@@ -108,3 +109,4 @@ Os dois pendentes (RF05 e RF08) são proposta de Álvaro para fechar o Must sob 
 7.2. Persistência em banco (feedback de 16/11): auditoria (#99) → histórico (#97) → cadastro de reatores (#96) → push crítico / polling rotineiro → **pendente:** alarmes (RF05) e `RegistroAcesso` (RF08) em tabela própria
 8. (Should) Emergencia + ProtocoloEmergencia (ligado ao EventBus na #99)
 9. (Could, proposta) RF16 consulta → RF17 exportação do histórico (PR #71, pendente de aprovação)
+10. (Could, proposta) Livro de turno no relatório do dia (issue #115, pendente de aprovação)
