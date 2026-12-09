@@ -8,7 +8,7 @@ import java.util.List;
  * entrou em operação, saiu dela ou teve faixas/setpoints ajustados. Quem alterou fica na trilha da
  * Central (8081); aqui o fato entra na auditoria do núcleo e na linha do tempo do painel.
  *
- * @param sensores ids dos sensores do reator depois da mudança (vazio quando foi retirado)
+ * @param sensores ids dos sensores do reator depois da mudança (vazio quando foi desativado)
  */
 public record CadastroReatorAtualizado(
     Instant ocorridoEm,
@@ -16,7 +16,7 @@ public record CadastroReatorAtualizado(
     Acao acao,
     List<Long> sensores
 ) implements EventoDominio {
-    public enum Acao { INCLUIDO, ALTERADO, RETIRADO }
+    public enum Acao { INCLUIDO, ALTERADO, DESATIVADO }
 
     public CadastroReatorAtualizado {
         sensores = List.copyOf(sensores);

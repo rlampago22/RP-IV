@@ -148,7 +148,7 @@ public final class TestesCadastroReatores {
     }
 
     /**
-     * Tela Reatores com o núcleo no ar: o sincronizador relê o banco e inclui, ajusta e retira
+     * Tela Reatores com o núcleo no ar: o sincronizador relê o banco e inclui, ajusta e desativa
      * reatores sem reiniciar — simulador, rotas de cenário, painel e auditoria acompanham.
      */
     private static void cadastroAplicadoSemReiniciar(ConexaoBanco banco) {
@@ -204,14 +204,14 @@ public final class TestesCadastroReatores {
             "Facade do R-06 deve usar o limite novo (340) a partir da proxima leitura.");
         exigir(eventos.get(1).acao() == CadastroReatorAtualizado.Acao.ALTERADO, "Ajuste deve publicar ALTERADO.");
 
-        // Retirada.
+        // Desativação.
         executar(banco, "UPDATE nucleo.reator SET ativo = FALSE WHERE id = 'R-02'");
         exigir(sincronizador.sincronizar() == 1, "Reator desativado: uma mudanca aplicada.");
-        exigir(!simulador.reatoresSimulados().contains("R-02"), "R-02 retirado deve sair do simulador.");
-        exigir(!ultimo(rotas).containsKey("R-02"), "R-02 retirado deve sair das rotas de cenario.");
+        exigir(!simulador.reatoresSimulados().contains("R-02"), "R-02 desativado deve sair do simulador.");
+        exigir(!ultimo(rotas).containsKey("R-02"), "R-02 desativado deve sair das rotas de cenario.");
         exigir(estado.snapshot().reatores().stream().noneMatch(r -> r.id().equals("R-02")),
-            "R-02 retirado deve sair do painel.");
-        exigir(eventos.get(2).acao() == CadastroReatorAtualizado.Acao.RETIRADO, "Retirada deve publicar RETIRADO.");
+            "R-02 desativado deve sair do painel.");
+        exigir(eventos.get(2).acao() == CadastroReatorAtualizado.Acao.DESATIVADO, "Desativacao deve publicar DESATIVADO.");
 
         // Devolvido à operação.
         executar(banco, "UPDATE nucleo.reator SET ativo = TRUE WHERE id = 'R-02'");

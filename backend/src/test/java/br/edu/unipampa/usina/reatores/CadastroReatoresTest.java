@@ -104,12 +104,12 @@ class CadastroReatoresTest {
     }
 
     @Test
-    void retirarEReativarSemExcluir() throws Exception {
+    void desativarEReativarSemExcluir() throws Exception {
         MockHttpSession sessao = comDigital();
-        mvc.perform(comoAdmin(post("/api/reatores/R-04/retirar")).session(sessao))
+        mvc.perform(comoAdmin(post("/api/reatores/R-04/desativar")).session(sessao))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.ativo").value(false));
-        mvc.perform(comoAdmin(post("/api/reatores/R-04/retirar")).session(sessao)).andExpect(status().isConflict());
+        mvc.perform(comoAdmin(post("/api/reatores/R-04/desativar")).session(sessao)).andExpect(status().isConflict());
         assertThat(totalReatores()).isEqualTo(5);
 
         mvc.perform(comoAdmin(post("/api/reatores/R-04/reativar")).session(sessao))
@@ -119,9 +119,9 @@ class CadastroReatoresTest {
 
     @Test
     void reatorPrincipalNaoSaiDeOperacao() throws Exception {
-        mvc.perform(comoAdmin(post("/api/reatores/R-01/retirar")).session(comDigital()))
+        mvc.perform(comoAdmin(post("/api/reatores/R-01/desativar")).session(comDigital()))
             .andExpect(status().isConflict());
-        mvc.perform(comoAdmin(post("/api/reatores/R-99/retirar")).session(comDigital()))
+        mvc.perform(comoAdmin(post("/api/reatores/R-99/desativar")).session(comDigital()))
             .andExpect(status().isNotFound());
     }
 
@@ -130,10 +130,10 @@ class CadastroReatoresTest {
         MockHttpSession sessao = comDigital();
         mvc.perform(comoAdmin(post("/api/reatores")).session(sessao)).andExpect(status().isCreated());
         mvc.perform(ajustar("R-06", "{\"sensores\":[{\"sensorId\":2,\"setpoint\":151}]}")).andExpect(status().isOk());
-        mvc.perform(comoAdmin(post("/api/reatores/R-06/retirar")).session(sessao)).andExpect(status().isOk());
+        mvc.perform(comoAdmin(post("/api/reatores/R-06/desativar")).session(sessao)).andExpect(status().isOk());
 
         List<String> resultados = auditoria.todos().stream().map(RegistroAutenticacao::getResultado).toList();
-        assertThat(resultados).containsSubsequence("REATOR_INCLUIDO:R-06", "REATOR_AJUSTADO:R-06", "REATOR_RETIRADO:R-06");
+        assertThat(resultados).containsSubsequence("REATOR_INCLUIDO:R-06", "REATOR_AJUSTADO:R-06", "REATOR_DESATIVADO:R-06");
         assertThat(auditoria.primeiroRegistroAdulterado()).isNull();
     }
 

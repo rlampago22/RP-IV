@@ -105,7 +105,9 @@ public final class ReatorFacade {
             sensor.unidade(),
             valor,
             sensor.limiteMinimo(),
-            sensor.limiteMaximo()
+            sensor.limiteMaximo(),
+            sensor.atencaoMinima(),
+            sensor.atencaoMaxima()
         ));
 
         // Fluxo Alternativo 1 (UC01): Registro de observação preventiva

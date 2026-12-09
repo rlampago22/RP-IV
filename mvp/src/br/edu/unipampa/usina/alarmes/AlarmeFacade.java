@@ -35,40 +35,70 @@ public final class AlarmeFacade implements IEventSubscriber {
         if (!(evento instanceof MedicaoRegistrada medicao)) {
             return;
         }
-        boolean violado = avaliador.foraDaFaixaSegura(medicao);
-        processarAvaliacao(medicao, violado);
+        processarAvaliacao(medicao);
     }
 
+    public synchronized Alarme processarAvaliacao(MedicaoRegistrada medicao) {
+        return avaliador.avaliar(medicao)
+            .map(severidade -> processarAvaliacao(medicao, severidade))
+            .orElse(null);
+    }
+
+    /** Compatibilidade com chamadas que informam somente a violação binária. */
     public synchronized Alarme processarAvaliacao(MedicaoRegistrada medicao, boolean violado) {
         if (!violado) {
             System.out.println("[LIMIAR OK] Medicao dentro da faixa segura.");
             return null;
         }
+        return processarAvaliacao(medicao, SeveridadeAlarme.CRITICA);
+    }
 
-        // Um alarme por ocorrência: enquanto o do mesmo sensor não for resolvido, novas leituras
-        // fora da faixa não abrem alarmes duplicados (evita fila repetida e contagem inflada).
+    public synchronized Alarme processarAvaliacao(
+        MedicaoRegistrada medicao,
+        SeveridadeAlarme severidade
+    ) {
+        // Um alarme por ocorrência: novas leituras do mesmo sensor não abrem alarmes duplicados.
         long sensorId = medicao.sensorId();
-        boolean jaAberto = alarmes.stream()
-            .anyMatch(a -> !a.isResolvido() && a.getOrigem().sensorId() == sensorId);
-        if (jaAberto) {
+        Optional<Alarme> aberto = alarmes.stream()
+            .filter(a -> !a.isResolvido() && a.getOrigem().sensorId() == sensorId)
+            .findFirst();
+        if (aberto.isPresent()) {
+            Alarme existente = aberto.get();
+            if (existente.elevarSeveridade(severidade)) {
+                publicarAlarme(medicao, existente, severidade);
+                return existente;
+            }
             System.out.println("[ALARME EM ABERTO] Sensor " + sensorId + " ja possui alarme nao resolvido.");
             return null;
         }
 
-        Alarme alarme = factory.criar(medicao);
+        Alarme alarme = factory.criar(medicao, severidade);
         alarme.emitirAlerta(DESTINATARIOS);
         alarme.registrarEvento();
         alarmes.add(alarme);
 
+        publicarAlarme(medicao, alarme, severidade);
+        return alarme;
+    }
+
+    private void publicarAlarme(
+        MedicaoRegistrada medicao,
+        Alarme alarme,
+        SeveridadeAlarme severidade
+    ) {
+        String faixa = severidade == SeveridadeAlarme.CRITICA
+            ? "fora da faixa segura"
+            : "fora da faixa de atencao";
         String mensagem = String.format(
             Locale.ROOT,
-            "%s · %s fora da faixa segura: %.2f %s",
+            "%s · %s %s: %.2f %s",
             medicao.reatorId(),
             medicao.tipoSensor(),
+            faixa,
             medicao.valor(),
             medicao.unidade()
         );
-        System.out.println("[ALARME CRITICO] " + mensagem);
+        System.out.println("[ALARME " + severidade + "] " + mensagem);
         System.out.println("[NOTIFICACAO] " + String.join(" e ", DESTINATARIOS));
 
         eventBus.publicar(new AlarmeEmitido(
@@ -76,11 +106,10 @@ public final class AlarmeFacade implements IEventSubscriber {
             alarme.getCriadoEm(),
             alarme.getId(),
             medicao.sensorId(),
-            "CRITICA",
+            severidade.name(),
             mensagem,
             alarme.getDestinatarios()
         ));
-        return alarme;
     }
 
     public synchronized boolean reconhecerAlarme(String alarmeId, String operador, String justificativa) {
@@ -148,6 +177,7 @@ public final class AlarmeFacade implements IEventSubscriber {
     }
 
     public synchronized boolean temAlarmeCriticoAtivo() {
-        return alarmes.stream().anyMatch(Alarme::isAtivo);
+        return alarmes.stream()
+            .anyMatch(a -> a.isAtivo() && a.getSeveridade() == SeveridadeAlarme.CRITICA);
     }
 }
