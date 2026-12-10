@@ -21,12 +21,26 @@ public final class AlarmeFacade implements IEventSubscriber {
     private final EventBus eventBus;
     private final AvaliadorLimiar avaliador;
     private final AlarmeFactory factory;
+    private final RegistroAlarme registro;
     private final List<Alarme> alarmes = new ArrayList<>();
 
     public AlarmeFacade(EventBus eventBus, AvaliadorLimiar avaliador, AlarmeFactory factory) {
+        this(eventBus, avaliador, factory, null);
+    }
+
+    /**
+     * {@code registro} pode ser nulo (sem persistência, ex.: testes unitários) — nesse caso o
+     * ciclo de vida do alarme só existe em memória, como antes da #122. Com registro, alarmes
+     * pendentes de um processo anterior são recarregados aqui (RF05/RNF09).
+     */
+    public AlarmeFacade(EventBus eventBus, AvaliadorLimiar avaliador, AlarmeFactory factory, RegistroAlarme registro) {
         this.eventBus = eventBus;
         this.avaliador = avaliador;
         this.factory = factory;
+        this.registro = registro;
+        if (registro != null) {
+            alarmes.addAll(registro.consultarPendentes());
+        }
         eventBus.assinar(MedicaoRegistrada.class, this);
     }
 
@@ -65,6 +79,9 @@ public final class AlarmeFacade implements IEventSubscriber {
         if (aberto.isPresent()) {
             Alarme existente = aberto.get();
             if (existente.elevarSeveridade(severidade)) {
+                if (registro != null) {
+                    registro.atualizarSeveridade(existente);
+                }
                 publicarAlarme(medicao, existente, severidade);
                 return existente;
             }
@@ -76,6 +93,9 @@ public final class AlarmeFacade implements IEventSubscriber {
         alarme.emitirAlerta(DESTINATARIOS);
         alarme.registrarEvento();
         alarmes.add(alarme);
+        if (registro != null) {
+            registro.inserir(alarme);
+        }
 
         publicarAlarme(medicao, alarme, severidade);
         return alarme;
@@ -119,6 +139,9 @@ public final class AlarmeFacade implements IEventSubscriber {
         if (encontrado.isPresent()) {
             Alarme a = encontrado.get();
             a.reconhecer(operador, justificativa);
+            if (registro != null) {
+                registro.atualizarReconhecimento(a);
+            }
             System.out.printf(
                 Locale.ROOT,
                 "[ALARME RECONHECIDO] %s por %s: %s%n",
@@ -144,6 +167,9 @@ public final class AlarmeFacade implements IEventSubscriber {
         if (encontrado.isPresent()) {
             Alarme a = encontrado.get();
             a.resolver(responsavel, solucao);
+            if (registro != null) {
+                registro.atualizarResolucao(a);
+            }
             System.out.printf(
                 Locale.ROOT,
                 "[ALARME RESOLVIDO] %s por %s: %s%n",

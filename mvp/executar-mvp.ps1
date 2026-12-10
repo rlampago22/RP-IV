@@ -74,6 +74,13 @@ if ($ExportarAuditoria) {
         throw 'A suite do roteador HTTP da API falhou.'
     }
     & java '-Dfile.encoding=UTF-8' -cp $classpath br.edu.unipampa.usina.app.TestesContingencia
+    if ($LASTEXITCODE -ne 0) {
+        throw 'A suite do protocolo de contingencia falhou.'
+    }
+    & java '-Dfile.encoding=UTF-8' -cp $classpath br.edu.unipampa.usina.app.TestesPersistenciaAlarmeAcesso
+    if ($LASTEXITCODE -ne 0) {
+        throw 'A suite de persistencia de alarme/registro de acesso (RF05/RF08) falhou.'
+    }
 } else {
     Write-Host 'Executando demonstração...' -ForegroundColor Cyan
     & java '-Dfile.encoding=UTF-8' -cp $classpath br.edu.unipampa.usina.app.DemoMvp

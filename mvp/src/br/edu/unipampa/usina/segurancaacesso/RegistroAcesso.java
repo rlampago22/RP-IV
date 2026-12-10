@@ -14,11 +14,20 @@ public final class RegistroAcesso {
     private final Instant ocorridoEm;
 
     public RegistroAcesso(String credencial, String area, String resultado) {
-        this.id = UUID.randomUUID().toString();
+        this(UUID.randomUUID().toString(), credencial, area, resultado, Instant.now());
+    }
+
+    private RegistroAcesso(String id, String credencial, String area, String resultado, Instant ocorridoEm) {
+        this.id = id;
         this.credencial = credencial != null ? credencial : "";
         this.area = area != null ? area : "";
         this.resultado = resultado != null ? resultado : "FALHA";
-        this.ocorridoEm = Instant.now();
+        this.ocorridoEm = ocorridoEm;
+    }
+
+    /** RF08/RNF09 — reconstrói um registro já persistido pelo {@link RegistroAcessoRepositorio}. */
+    static RegistroAcesso reconstituir(String id, String credencial, String area, String resultado, Instant ocorridoEm) {
+        return new RegistroAcesso(id, credencial, area, resultado, ocorridoEm);
     }
 
     public String getId() {

@@ -3,6 +3,7 @@ package br.edu.unipampa.usina.app;
 import br.edu.unipampa.usina.alarmes.AlarmeFacade;
 import br.edu.unipampa.usina.alarmes.AlarmeFactory;
 import br.edu.unipampa.usina.alarmes.AvaliadorFaixaSegura;
+import br.edu.unipampa.usina.alarmes.RegistroAlarme;
 import br.edu.unipampa.usina.apiestado.ApiEstadoHttpServer;
 import br.edu.unipampa.usina.apiestado.ValidadorSessao;
 import br.edu.unipampa.usina.apiestado.EncaminhadorEventosSpring;
@@ -15,6 +16,7 @@ import br.edu.unipampa.usina.contingencia.SincronizadorContingencia;
 import br.edu.unipampa.usina.controlereator.CadastroReatores;
 import br.edu.unipampa.usina.controlereator.ReatorFacade;
 import br.edu.unipampa.usina.segurancaacesso.AcessoFacade;
+import br.edu.unipampa.usina.segurancaacesso.RegistroAcessoRepositorio;
 import br.edu.unipampa.usina.historicooperacional.HistoricoSubscriber;
 import br.edu.unipampa.usina.historicooperacional.OperadorDeServico;
 import br.edu.unipampa.usina.historicooperacional.RegistroHistorico;
@@ -54,8 +56,11 @@ public final class ApiEstadoMain {
         OperadorDeServico operadorDeServico = new OperadorDeServico();
         new HistoricoSubscriber(eventBus, historico, operadorDeServico);
 
-        AlarmeFacade alarmeFacade = new AlarmeFacade(eventBus, new AvaliadorFaixaSegura(), new AlarmeFactory());
-        AcessoFacade acesso = new AcessoFacade(eventBus);
+        // RF05/RF08/RNF09 (#122): alarme e registro de acesso persistem em nucleo.alarme/nucleo.registro_acesso
+        // e recarregam o pendente/histórico ao reiniciar, em vez de só viverem na lista em memória.
+        AlarmeFacade alarmeFacade = new AlarmeFacade(
+            eventBus, new AvaliadorFaixaSegura(), new AlarmeFactory(), RegistroAlarme.abrirPadrao());
+        AcessoFacade acesso = new AcessoFacade(eventBus, RegistroAcessoRepositorio.abrirPadrao());
 
         // Origem do push de dado crítico (#96/#108):
         // - Postgres: o trigger do banco (CREATE TRIGGER + pg_notify, V9 do backend) avisa o Spring;
