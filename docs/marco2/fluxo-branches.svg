@@ -2,8 +2,8 @@
   <rect width="1200" height="650" fill="#F5F5F5"/>
 
   <!-- Title -->
-  <text x="40" y="50" font-size="30" font-weight="bold" fill="#111111">Fluxo de branches — RP4 (Controle de Usina Nuclear)</text>
-  <text x="40" y="78" font-size="16" fill="#444444">Ciclo semanal: feedback do professor → issues → commits na branch individual → PR → merge em "desenvolvimento" → merge final em "main"</text>
+  <text x="40" y="50" font-size="28" font-weight="bold" fill="#111111">Fluxo de branches — RP4 (Controle de Usina Nuclear)</text>
+  <text x="40" y="78" font-size="14.5" fill="#444444">Ciclo semanal: feedback do professor → issues → commits na branch individual → PR → aprovação → merge em "desenvolvimento" → sync de volta para as branches individuais → merge final em "main"</text>
 
   <!-- Lane labels -->
   <text x="40" y="140" font-size="18" font-weight="bold" fill="#111111">main</text>
@@ -14,69 +14,84 @@
   <text x="40" y="430" font-size="15" fill="#333333">jose</text>
   <text x="40" y="480" font-size="15" fill="#333333">marcus</text>
 
-  <!-- Lane lines -->
+  <!-- Lane lines (branches individuais são persistentes, atravessam todo o ciclo) -->
   <line x1="190" y1="130" x2="1150" y2="130" stroke="#111111" stroke-width="4"/>
   <line x1="190" y1="190" x2="1150" y2="190" stroke="#F04438" stroke-width="4"/>
-  <line x1="190" y1="270" x2="900" y2="270" stroke="#9CA3AF" stroke-width="3"/>
-  <line x1="190" y1="320" x2="900" y2="320" stroke="#9CA3AF" stroke-width="3"/>
-  <line x1="190" y1="370" x2="900" y2="370" stroke="#9CA3AF" stroke-width="3"/>
-  <line x1="190" y1="420" x2="900" y2="420" stroke="#9CA3AF" stroke-width="3"/>
-  <line x1="190" y1="470" x2="900" y2="470" stroke="#9CA3AF" stroke-width="3"/>
+  <line x1="190" y1="270" x2="1150" y2="270" stroke="#9CA3AF" stroke-width="3"/>
+  <line x1="190" y1="320" x2="1150" y2="320" stroke="#9CA3AF" stroke-width="3"/>
+  <line x1="190" y1="370" x2="1150" y2="370" stroke="#9CA3AF" stroke-width="3"/>
+  <line x1="190" y1="420" x2="1150" y2="420" stroke="#9CA3AF" stroke-width="3"/>
+  <line x1="190" y1="470" x2="1150" y2="470" stroke="#9CA3AF" stroke-width="3"/>
 
-  <!-- weekly commit dots on individual branches -->
+  <!-- weekly commit dots on individual branches (3 ciclos: semana 1, semana 2, semana n) -->
   <g fill="#374151">
-    <circle cx="260" cy="270" r="6"/><circle cx="380" cy="270" r="6"/><circle cx="520" cy="270" r="6"/><circle cx="680" cy="270" r="6"/><circle cx="820" cy="270" r="6"/>
-    <circle cx="260" cy="320" r="6"/><circle cx="380" cy="320" r="6"/><circle cx="520" cy="320" r="6"/><circle cx="680" cy="320" r="6"/><circle cx="820" cy="320" r="6"/>
-    <circle cx="260" cy="370" r="6"/><circle cx="380" cy="370" r="6"/><circle cx="520" cy="370" r="6"/><circle cx="680" cy="370" r="6"/><circle cx="820" cy="370" r="6"/>
-    <circle cx="260" cy="420" r="6"/><circle cx="380" cy="420" r="6"/><circle cx="520" cy="420" r="6"/><circle cx="680" cy="420" r="6"/><circle cx="820" cy="420" r="6"/>
-    <circle cx="260" cy="470" r="6"/><circle cx="380" cy="470" r="6"/><circle cx="520" cy="470" r="6"/><circle cx="680" cy="470" r="6"/><circle cx="820" cy="470" r="6"/>
+    <circle cx="260" cy="270" r="6"/><circle cx="560" cy="270" r="6"/><circle cx="960" cy="270" r="6"/>
+    <circle cx="260" cy="320" r="6"/><circle cx="560" cy="320" r="6"/><circle cx="960" cy="320" r="6"/>
+    <circle cx="260" cy="370" r="6"/><circle cx="560" cy="370" r="6"/><circle cx="960" cy="370" r="6"/>
+    <circle cx="260" cy="420" r="6"/><circle cx="560" cy="420" r="6"/><circle cx="960" cy="420" r="6"/>
+    <circle cx="260" cy="470" r="6"/><circle cx="560" cy="470" r="6"/><circle cx="960" cy="470" r="6"/>
   </g>
 
-  <!-- PR merge arrows from each individual branch into desenvolvimento, at 4 weekly checkpoints -->
+  <!-- 1) PR: merge de cada branch individual -> desenvolvimento (checkpoints em x=380 e x=680) -->
   <g stroke="#F04438" stroke-width="2" fill="none" marker-end="url(#arrow)">
-    <path d="M 380 265 Q 420 230 420 195"/>
-    <path d="M 380 315 Q 440 240 450 195"/>
-    <path d="M 380 365 Q 460 250 480 195"/>
-    <path d="M 380 415 Q 480 260 510 195"/>
-    <path d="M 380 465 Q 500 270 540 195"/>
+    <path d="M 380 265 Q 410 230 415 195"/>
+    <path d="M 380 315 Q 420 240 435 195"/>
+    <path d="M 380 365 Q 430 250 455 195"/>
+    <path d="M 380 415 Q 440 260 475 195"/>
+    <path d="M 380 465 Q 450 270 495 195"/>
 
-    <path d="M 680 265 Q 700 230 700 195"/>
-    <path d="M 680 315 Q 720 240 730 195"/>
-    <path d="M 680 365 Q 740 250 760 195"/>
-    <path d="M 680 415 Q 760 260 790 195"/>
-    <path d="M 680 465 Q 780 270 820 195"/>
+    <path d="M 680 265 Q 710 230 715 195"/>
+    <path d="M 680 315 Q 720 240 735 195"/>
+    <path d="M 680 365 Q 730 250 755 195"/>
+    <path d="M 680 415 Q 740 260 775 195"/>
+    <path d="M 680 465 Q 750 270 795 195"/>
   </g>
 
-  <!-- merge desenvolvimento -> main, periodic (consolidation) -->
+  <!-- 2) sync: desenvolvimento -> de volta para cada branch individual (checkpoints em x=440 e x=740), antes do próximo commit -->
+  <g stroke="#2563EB" stroke-width="2" fill="none" stroke-dasharray="6,4" marker-end="url(#arrowBlue)">
+    <path d="M 440 195 Q 470 230 500 265"/>
+    <path d="M 440 195 Q 480 245 505 315"/>
+    <path d="M 440 195 Q 490 260 510 365"/>
+    <path d="M 440 195 Q 495 270 515 415"/>
+    <path d="M 440 195 Q 500 280 520 465"/>
+
+    <path d="M 740 195 Q 800 230 820 265"/>
+    <path d="M 740 195 Q 810 245 830 315"/>
+    <path d="M 740 195 Q 815 260 840 365"/>
+    <path d="M 740 195 Q 820 270 850 415"/>
+    <path d="M 740 195 Q 825 280 860 465"/>
+  </g>
+
+  <!-- merge desenvolvimento -> main, periódico (consolidação) -->
   <g stroke="#111111" stroke-width="3" fill="none" marker-end="url(#arrowBlack)">
     <path d="M 450 185 Q 450 155 450 135"/>
     <path d="M 900 185 Q 900 155 900 135"/>
   </g>
 
-  <!-- PR labels -->
-  <text x="395" y="185" font-size="12" fill="#B91C1C">PR → desenvolvimento</text>
+  <!-- labels -->
+  <text x="390" y="185" font-size="11.5" fill="#B91C1C">PR → desenvolvimento</text>
+  <text x="635" y="235" font-size="11.5" fill="#1D4ED8">sync → branches individuais</text>
   <text x="900" y="180" font-size="13" font-weight="bold" fill="#111111">Merge final (entrega)</text>
   <text x="400" y="122" font-size="13" fill="#111111">Merge de consolidação</text>
 
   <!-- weekly markers -->
   <text x="260" y="500" font-size="12" fill="#6B7280">semana 1</text>
-  <text x="520" y="500" font-size="12" fill="#6B7280">semana 2</text>
-  <text x="820" y="500" font-size="12" fill="#6B7280">semana n</text>
-
-  <!-- individual branches end (deleted after merge) -->
-  <text x="910" y="274" font-size="12" fill="#9CA3AF">branch apagada após merge</text>
+  <text x="560" y="500" font-size="12" fill="#6B7280">semana 2</text>
+  <text x="960" y="500" font-size="12" fill="#6B7280">semana n</text>
 
   <!-- Legend -->
-  <rect x="40" y="540" width="1120" height="90" fill="#FFFFFF" stroke="#E5E7EB" stroke-width="1" rx="8"/>
-  <text x="60" y="568" font-size="15" font-weight="bold" fill="#111111">Legenda</text>
-  <line x1="60" y1="588" x2="90" y2="588" stroke="#111111" stroke-width="4"/>
-  <text x="100" y="593" font-size="13" fill="#333333">main — só consolidação final, nunca recebe commit direto</text>
-  <line x1="60" y1="608" x2="90" y2="608" stroke="#F04438" stroke-width="4"/>
-  <text x="100" y="613" font-size="13" fill="#333333">desenvolvimento — integração semanal via Pull Request</text>
-  <line x1="650" y1="588" x2="680" y2="588" stroke="#9CA3AF" stroke-width="3"/>
-  <text x="690" y="593" font-size="13" fill="#333333">branch individual — 1 por integrante, fechada após merge</text>
-  <circle cx="665" cy="608" r="6" fill="#374151"/>
-  <text x="690" y="613" font-size="13" fill="#333333">commits resolvendo a issue da semana (feedback do professor)</text>
+  <rect x="40" y="535" width="1120" height="95" fill="#FFFFFF" stroke="#E5E7EB" stroke-width="1" rx="8"/>
+  <text x="60" y="563" font-size="15" font-weight="bold" fill="#111111">Legenda</text>
+  <line x1="60" y1="583" x2="90" y2="583" stroke="#111111" stroke-width="4"/>
+  <text x="100" y="588" font-size="13" fill="#333333">main — só consolidação final, nunca recebe commit direto</text>
+  <line x1="60" y1="603" x2="90" y2="603" stroke="#F04438" stroke-width="4"/>
+  <text x="100" y="608" font-size="13" fill="#333333">desenvolvimento — integra via PR as issues da semana de todos</text>
+  <circle cx="665" cy="583" r="6" fill="#374151"/>
+  <text x="690" y="588" font-size="13" fill="#333333">commits resolvendo a issue da semana (feedback do professor)</text>
+  <line x1="650" y1="603" x2="680" y2="603" stroke="#9CA3AF" stroke-width="3"/>
+  <text x="690" y="608" font-size="13" fill="#333333">branch individual — persistente, 1 por integrante, nunca é apagada</text>
+  <line x1="60" y1="620" x2="90" y2="620" stroke="#2563EB" stroke-width="2" stroke-dasharray="6,4"/>
+  <text x="100" y="625" font-size="13" fill="#333333">sync de desenvolvimento de volta para as branches individuais, após cada merge</text>
 
   <defs>
     <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
@@ -84,6 +99,9 @@
     </marker>
     <marker id="arrowBlack" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
       <path d="M0,0 L8,4 L0,8 z" fill="#111111"/>
+    </marker>
+    <marker id="arrowBlue" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 z" fill="#2563EB"/>
     </marker>
   </defs>
 </svg>
