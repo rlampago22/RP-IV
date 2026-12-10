@@ -7,14 +7,14 @@ Arquiteturais para Ilustrar a Implantação da Solução Proposta" (aberta
 
 ## 1. O que o Moodle pede (entrega 15/12, vídeo de até 30 min)
 
-| # | Item | O que fazer |
-|---|---|---|
-| a | Custo de hospedagem em nuvem | Pesquisar e comparar (GCS, AWS, Hetzner Object Storage, DigitalOcean Spaces, Azure, Vercel, …); anotar os motivos da escolha, custo incluído |
-| b | Topologia arquitetural (nível TechLead) | Diagrama de implantação mostrando onde cada peça roda (núcleo `mvp/`, `backend/`, `frontend/`, Postgres) no provedor escolhido |
-| c | Reflexão sobre microsserviços | Assistir o vídeo indicado (DDD + armadilha de microsserviços); concluir se faz sentido migrar ou não, e por quê |
-| d | Reavaliação do banco de dados | Assistir o vídeo, baixar a planilha do Miro, rodar cenários de escala (usuários/registros) com uma LLM, anexar o resultado |
-| e | Autenticação/autorização | Refletir sobre os padrões já usados (RF07/RF18, papéis) e o que falta documentar sobre níveis de acesso |
-| f | Padrões de API | Assistir os vídeos indicados; documentar os padrões já usados (Facade, Router/Front-Controller) e a nomenclatura de erro (`ValidationError` vs `DomainError` vs `Invariant Violation`) |
+| # | Item | O que fazer | Entregue em |
+|---|---|---|---|
+| a | Custo de hospedagem em nuvem | Pesquisar e comparar (GCS, AWS, Hetzner Object Storage, DigitalOcean Spaces, Azure, Vercel, …); anotar os motivos da escolha, custo incluído | [`06-pesquisa-hosting-nuvem.md`](06-pesquisa-hosting-nuvem.md) |
+| b | Topologia arquitetural (nível TechLead) | Diagrama de implantação mostrando onde cada peça roda (núcleo `mvp/`, `backend/`, `frontend/`, Postgres) no provedor escolhido | [`07-topologia-arquitetural.md`](07-topologia-arquitetural.md) |
+| c | Reflexão sobre microsserviços | Assistir o vídeo indicado (DDD + armadilha de microsserviços); concluir se faz sentido migrar ou não, e por quê | [`08-reflexao-microsservicos.md`](08-reflexao-microsservicos.md) |
+| d | Reavaliação do banco de dados | Assistir o vídeo, baixar a planilha do Miro, rodar cenários de escala (usuários/registros) com uma LLM, anexar o resultado | [`09-reavaliacao-banco-dados.md`](09-reavaliacao-banco-dados.md) (planilha do Miro não acessível nesta sessão — ver ressalva no doc) |
+| e | Autenticação/autorização | Refletir sobre os padrões já usados (RF07/RF18, papéis) e o que falta documentar sobre níveis de acesso | [`10-auth-authz-e-padroes-api.md`](10-auth-authz-e-padroes-api.md) |
+| f | Padrões de API | Assistir os vídeos indicados; documentar os padrões já usados (Facade, Router/Front-Controller) e a nomenclatura de erro (`ValidationError` vs `DomainError` vs `Invariant Violation`) | [`10-auth-authz-e-padroes-api.md`](10-auth-authz-e-padroes-api.md) |
 
 ## 2. O que o professor pediu na reunião de 07/12 (avaliação individual)
 
@@ -75,6 +75,11 @@ Arquiteturais para Ilustrar a Implantação da Solução Proposta" (aberta
 
 ## 6. Próximos passos
 
-- Confirmar esta divisão com o time e abrir as issues (mesmo formato das
-  semanas anteriores).
-- Decidir RF05/RF08 antes da apresentação.
+- ~~Confirmar esta divisão com o time e abrir as issues~~ — decisão do
+  Bernardo (09/12): resolver sozinho em vez de dividir por issue, dado o
+  prazo apertado.
+- ~~Decidir RF05/RF08~~ — fechados via #122 (ver seção 3, atualizada:
+  RF05/RF08/RNF09 agora **Cumprem** no MoSCoW).
+- ~~Pesquisas do item 1 (a–f)~~ — feitas, ver tabela acima.
+- Falta: gravar o vídeo final com a estrutura da seção 5, usando estes
+  documentos como roteiro.
