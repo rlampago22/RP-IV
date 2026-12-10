@@ -48,14 +48,14 @@ Regra geral: um item Must que "persiste" só passa se o dado **sobrevive a reini
 | RF01 / RF02 | Leituras dos sensores consolidadas por ciclo, com `reator_id`, consultáveis por reator e por data | `nucleo.historico_operacional` (V7, issue #97, Bernardo); CSV antigo importado uma vez | **Cumpre** |
 | RF03 / RF19 | Reatores, sensores, faixas e setpoints; mudança aplicada sem reiniciar o núcleo | `nucleo.reator` / `nucleo.sensor_reator` (V8, issue #96, Bruno) | **Cumpre** |
 | RF04 / RF20 | Dado crítico (alarme, contingência, cadastro alterado) por push imediato; rotina por polling de 2 s | Push SSE pela Central disparado pelo evento no barramento (não é `CREATE TRIGGER` de banco: o mesmo código roda em H2 e Postgres) — ver `docs/api-estado-contrato.md` | **Cumpre** |
-| RF05 | Cada alarme (tipo, severidade, instante, sensor/reator de origem) e seu ciclo ATIVO → RECONHECIDO → RESOLVIDO com quem reconheceu/resolveu | Só em memória (`AlarmeFacade`, lista); o banco guarda apenas o evento na auditoria | **Pendente** — falta tabela própria de alarme (ex.: `nucleo.alarme`) |
+| RF05 | Cada alarme (tipo, severidade, instante, sensor/reator de origem) e seu ciclo ATIVO → RECONHECIDO → RESOLVIDO com quem reconheceu/resolveu | `nucleo.alarme` (V11, issue #122, Bernardo); `AlarmeFacade` grava no INSERT/UPDATE e recarrega os pendentes ao reiniciar | **Cumpre** |
 | RF06 / RNF03 / RNF05 | Trilha de auditoria append-only com cadeia SHA-256 verificável, sem corromper com dois processos gravando | `nucleo.auditoria_evento` (V6, issue #99, Marcus); `GET /api/auditoria/integridade` | **Cumpre** |
 | RF07 / RF18 / RNF08 | Usuários, papéis, tentativas de login, 2º fator e credencial biométrica | Tabelas do `backend/` (V1–V4) | **Cumpre** |
-| RF08 | Cada `RegistroAcesso` da UC04 (credencial, área, resultado, instante) | Só em memória (`AcessoFacade`, lista); o banco guarda apenas o evento `AcessoRegistrado` na auditoria | **Pendente** — falta tabela própria (ex.: `nucleo.registro_acesso`) |
+| RF08 | Cada `RegistroAcesso` da UC04 (credencial, área, resultado, instante) | `nucleo.registro_acesso` (V12, issue #122, Bernardo); `AcessoFacade` grava no INSERT e recarrega o histórico ao reiniciar | **Cumpre** |
 | RF09 / RF10 (Should) | Emergências e protocolo de contingência com quem ativou/encerrou | `emergencia` (V5); estado lido pelo núcleo via `/api/interno/contingencia` | **Cumpre** |
-| RNF09 | Reiniciar o processo e recuperar os registros acima sem perda nem duplicação | Coberto para auditoria (`TestesMvp`), histórico e cadastro; não para alarmes e `RegistroAcesso` | **Parcial** — fecha junto com RF05 e RF08 |
+| RNF09 | Reiniciar o processo e recuperar os registros acima sem perda nem duplicação | Coberto para auditoria (`TestesMvp`), histórico, cadastro, alarme e `RegistroAcesso` (`TestesPersistenciaAlarmeAcesso`) | **Cumpre** |
 
-Os dois pendentes (RF05 e RF08) são proposta de Álvaro para fechar o Must sob a regra nova, pendente de aprovação do grupo; se o grupo preferir, podem ficar como evidência só na auditoria em banco, mas aí o critério do RF05/RF08 tem de ser reescrito aqui.
+RF05 e RF08 fecharam via #122: tabela própria para cada um (`nucleo.alarme`, `nucleo.registro_acesso`), com o mesmo padrão de `CREATE TABLE IF NOT EXISTS` que as demais tabelas do schema `nucleo` já seguiam (`RegistroHistorico`, `RegistroAuditoria`). A recuperação depois de reiniciar (RNF09) foi incluída: `AlarmeFacade` e `AcessoFacade` recarregam o estado pendente/histórico do banco no construtor em vez de começarem sempre vazias.
 
 ---
 

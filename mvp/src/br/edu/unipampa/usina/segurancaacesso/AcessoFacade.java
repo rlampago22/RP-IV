@@ -33,12 +33,26 @@ public final class AcessoFacade {
     );
 
     private final EventBus eventBus;
+    private final RegistroAcessoRepositorio registro;
     private final List<RegistroAcesso> historico = new CopyOnWriteArrayList<>();
     /** RF10 / #99: com protocolo de contingência ativo, nenhum acesso novo é liberado. */
     private volatile BooleanSupplier contingenciaAtiva = () -> false;
 
     public AcessoFacade(EventBus eventBus) {
+        this(eventBus, null);
+    }
+
+    /**
+     * {@code registro} pode ser nulo (sem persistência, ex.: testes unitários) — nesse caso o
+     * histórico só existe em memória, como antes da #122. Com registro, o histórico de um
+     * processo anterior é recarregado aqui (RF08/RNF09).
+     */
+    public AcessoFacade(EventBus eventBus, RegistroAcessoRepositorio registro) {
         this.eventBus = eventBus;
+        this.registro = registro;
+        if (registro != null) {
+            historico.addAll(registro.consultarTodos());
+        }
     }
 
     public RegistroAcesso solicitarAcesso(String credencial, String area) {
@@ -50,16 +64,19 @@ public final class AcessoFacade {
         } else {
             resultado = autorizar(cred, areaNorm) ? "SUCESSO" : "FALHA";
         }
-        RegistroAcesso registro = new RegistroAcesso(cred, areaNorm, resultado);
-        historico.add(registro);
+        RegistroAcesso tentativa = new RegistroAcesso(cred, areaNorm, resultado);
+        historico.add(tentativa);
+        if (registro != null) {
+            registro.inserir(tentativa);
+        }
         eventBus.publicar(new AcessoRegistrado(
-            registro.getOcorridoEm(),
-            registro.getId(),
-            registro.getCredencial(),
-            registro.getArea(),
-            registro.getResultado()
+            tentativa.getOcorridoEm(),
+            tentativa.getId(),
+            tentativa.getCredencial(),
+            tentativa.getArea(),
+            tentativa.getResultado()
         ));
-        return registro;
+        return tentativa;
     }
 
     /**

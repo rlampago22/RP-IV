@@ -13,10 +13,10 @@ public final class Alarme {
         RESOLVIDO
     }
 
-    private final String id = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+    private final String id;
     private final MedicaoRegistrada origem;
     private SeveridadeAlarme severidade;
-    private final Instant criadoEm = Instant.now();
+    private final Instant criadoEm;
     private List<String> destinatarios = List.of();
     private boolean emitido;
     private boolean registrado;
@@ -33,11 +33,51 @@ public final class Alarme {
     }
 
     public Alarme(MedicaoRegistrada origem, SeveridadeAlarme severidade) {
+        this(UUID.randomUUID().toString().substring(0, 8).toUpperCase(), origem, severidade, Instant.now());
+    }
+
+    private Alarme(String id, MedicaoRegistrada origem, SeveridadeAlarme severidade, Instant criadoEm) {
+        this.id = id;
         this.origem = origem;
         if (severidade == null) {
             throw new IllegalArgumentException("A severidade do alarme é obrigatória.");
         }
         this.severidade = severidade;
+        this.criadoEm = criadoEm;
+    }
+
+    /**
+     * RF05/RNF09 — reconstrói, a partir do que o {@code RegistroAlarme} persistiu, um alarme
+     * pendente após reiniciar o processo. Só restaura o estado já validado quando a transição
+     * aconteceu de verdade (não repete as checagens de {@link #reconhecer} / {@link #resolver},
+     * nem carimba {@link Instant#now()} de novo — os instantes vêm do banco).
+     */
+    static Alarme reconstituir(
+        String id,
+        MedicaoRegistrada origem,
+        SeveridadeAlarme severidade,
+        Instant criadoEm,
+        List<String> destinatarios,
+        Status status,
+        String operadorReconhecimento,
+        Instant momentoReconhecimento,
+        String justificativaReconhecimento,
+        String responsavelSolucao,
+        String solucao,
+        Instant momentoSolucao
+    ) {
+        Alarme alarme = new Alarme(id, origem, severidade, criadoEm);
+        alarme.destinatarios = destinatarios == null ? List.of() : List.copyOf(destinatarios);
+        alarme.emitido = true;
+        alarme.registrado = true;
+        alarme.status = status;
+        alarme.operadorReconhecimento = operadorReconhecimento;
+        alarme.momentoReconhecimento = momentoReconhecimento;
+        alarme.justificativaReconhecimento = justificativaReconhecimento;
+        alarme.responsavelSolucao = responsavelSolucao;
+        alarme.solucao = solucao;
+        alarme.momentoSolucao = momentoSolucao;
+        return alarme;
     }
 
     public void emitirAlerta(List<String> destinatarios) {
@@ -136,5 +176,17 @@ public final class Alarme {
 
     public String getSolucao() {
         return solucao;
+    }
+
+    public String getJustificativaReconhecimento() {
+        return justificativaReconhecimento;
+    }
+
+    public String getResponsavelSolucao() {
+        return responsavelSolucao;
+    }
+
+    public Instant getMomentoSolucao() {
+        return momentoSolucao;
     }
 }
