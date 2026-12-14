@@ -293,22 +293,20 @@ No grupo somos cinco: eu, Bernardo Dorneles, e também Álvaro Domingues, Bruno 
   {
     num: 2, title: "Roteiro", presenter: "bernardo", duration: "40 s", demo:false,
     points: [
-      "1. Arquitetura: EDA + monolito modular",
-      "2. Trade-offs dos padrões aplicados",
-      "3. Tabela MoSCoW",
-      "4. Organização do time e do repositório",
+      "1. Organização do time e do repositório",
+      "2. Arquitetura: EDA + monolito modular",
+      "3. Trade-offs dos padrões aplicados",
+      "4. Tabela MoSCoW",
       "5. Perspectivas para RP5",
-      "6. Demonstração do sistema (por último)",
+      "6. Demonstração do sistema (ao vivo, por último)",
     ],
     script: `Antes de entrar no sistema em si, um resumo rápido do que vocês vão ver hoje.
 
-Primeiro o Bruno fala da nossa arquitetura: por que o sistema é orientado a eventos e por que a gente manteve um monolito modular em vez de partir para microsserviços.
+Eu mesmo já aproveito pra explicar como organizamos o time e o repositório ao longo do semestre.
 
-Na sequência o Marcus entra nos trade-offs dos padrões de projeto que aplicamos, como Facade, Strategy e MVC.
+Depois o Bruno fala da nossa arquitetura: por que o sistema é orientado a eventos e por que a gente manteve um monolito modular em vez de partir para microsserviços.
 
-Depois o Álvaro fala da tabela MoSCoW atualizada, e o José explica como organizamos o time e o repositório ao longo do semestre.
-
-Depois eu volto pra explicar como organizamos o time e o repositório ao longo do semestre.
+Na sequência o Marcus entra nos trade-offs dos padrões de projeto que aplicamos, como Facade, Strategy e MVC. Depois o Álvaro fala da tabela MoSCoW atualizada.
 
 Em seguida, Bruno, Marcus e Álvaro dividem as nossas perspectivas para uma eventual continuação no RP5: hospedagem, banco de dados, e autenticação.
 
@@ -318,12 +316,36 @@ Vamos começar.`
   },
 
   {
-    num: 3, title: "Arquitetura (divisor)", presenter: "bruno", duration: "10 s", demo:false,
-    points: ["Slide só com o título \"Arquitetura\""],
-    script: `Vou começar falando um pouco da arquitetura do nosso sistema.`
+    num: 3, title: "Organização do time — Branches / Fluxo semanal", presenter: "bernardo", duration: "50 s", demo:false,
+    points: [
+      "main limpa (só consolidação final), desenvolvimento como integração",
+      "Uma branch individual por pessoa: alvaro, bernardo, bruno, jose, marcus",
+      "Fluxo semanal: feedback do professor vira issues, uma por integrante",
+      "Bernardo integrava o trabalho de todos em desenvolvimento antes de atualizar as branches individuais",
+    ],
+    script: `Começando pela organização do time: a gente trabalha com a branch main sempre limpa, só recebendo consolidações finais, e o desenvolvimento de verdade acontece na branch "desenvolvimento", que é onde a gente integra o trabalho de todo mundo.
+
+Cada um de nós tem a sua própria branch individual: o Álvaro, o Bruno, o José, o Marcus e eu.
+
+O nosso fluxo semanal funciona assim: a cada reunião, o feedback do professor vira issues, uma por integrante; cada um resolve na sua própria branch e abre PR pra "desenvolvimento"; depois que esse PR é aprovado e integrado, eu fico responsável por trazer esse trabalho de volta, sincronizando "desenvolvimento" de novo pra branch de cada um, antes de começar a próxima semana.`
   },
   {
-    num: 4, title: "EDA + monolito modular", presenter: "bruno", duration: "50 s", demo:false,
+    num: 4, title: "Fluxo de branches (diagrama)", presenter: "bernardo", duration: "30 s", demo:false,
+    points: ["Diagrama visual do fluxo semanal descrito no slide anterior"],
+    script: `Esse diagrama resume visualmente esse fluxo que acabei de explicar: dá pra ver as cinco branches individuais correndo paralelas e persistentes — elas nunca são apagadas —, os merges de PR subindo pra "desenvolvimento", e as setas azuis tracejadas mostrando esse sync de volta pra cada branch individual depois de cada merge semanal.
+
+E, periodicamente, um merge de consolidação leva tudo isso pra main.
+
+Agora o Bruno fala da nossa arquitetura.`
+  },
+
+  {
+    num: 5, title: "Arquitetura (divisor)", presenter: "bruno", duration: "10 s", demo:false,
+    points: ["Slide só com o título \"Arquitetura\""],
+    script: `Vou falar um pouco da arquitetura do nosso sistema.`
+  },
+  {
+    num: 6, title: "EDA + monolito modular", presenter: "bruno", duration: "50 s", demo:false,
     points: [
       "Orientado a eventos (EDA) no núcleo e na supervisão",
       "Multicamadas na autenticação (backend)",
@@ -341,7 +363,7 @@ Na prática, temos dois processos Java rodando: o núcleo, na porta 8080, que si
   },
 
   {
-    num: 5, title: "Trade-offs dos padrões aplicados", presenter: "marcus", duration: "60 s", demo:false,
+    num: 7, title: "Trade-offs dos padrões aplicados", presenter: "marcus", duration: "60 s", demo:false,
     points: [
       "Facade: antes, cada caller mexia direto nas regras; agora um único ponto de entrada (AlarmeFacade, ReatorFacade)",
       "Strategy: severidade do alarme (atenção/crítica) virou plugável, não mais hardcoded",
@@ -356,23 +378,25 @@ O segundo é o Strategy: a severidade do alarme, se é atenção ou crítica, vi
 E o terceiro é o padrão de Router, ou Front Controller: a nossa API de estado tinha oitocentas e poucas linhas de verificação de CORS e de checagem de método repetida em cada rota; isso virou um único roteador central, com handlers separados por recurso — um pro estado, um pro cenário, um pro alarme, e assim por diante.`
   },
   {
-    num: 6, title: "Trade-offs dos padrões (2/2)", presenter: "marcus", duration: "45 s", demo:false,
+    num: 8, title: "Trade-offs dos padrões (2/2)", presenter: "marcus", duration: "45 s", demo:false,
     points: [
       "MVC/MVP: a tela do operador tinha 1.179 linhas misturando UI e regra, agora virou 265 linhas de UI + ControladorCentral + 6 componentes reutilizáveis",
       "Persistência (RF05/RF08): alarme e registro de acesso agora sobrevivem a um reinício do processo, mesmo padrão já usado para histórico e auditoria",
     ],
     script: `Continuando nos trade-offs: aplicamos também MVC e MVP na nossa tela do operador. Ela tinha mil cento e setenta e nove linhas misturando interface e regra de negócio; isso virou duzentas e sessenta e cinco linhas de interface, mais um Controlador Central que isola a lógica de verdade, mais seis componentes visuais reutilizáveis.
 
-E, por fim, a persistência: os requisitos RF05 e RF08, de alarme e de registro de acesso, hoje sobrevivem a um reinício do processo — e usamos o mesmo padrão de repositório que a gente já tinha criado pro histórico e pra auditoria, sem reinventar a roda.`
+E, por fim, a persistência: os requisitos RF05 e RF08, de alarme e de registro de acesso, hoje sobrevivem a um reinício do processo — e usamos o mesmo padrão de repositório que a gente já tinha criado pro histórico e pra auditoria, sem reinventar a roda.
+
+Agora o Álvaro fala da tabela MoSCoW.`
   },
 
   {
-    num: 7, title: "MoSCoW e organização do time (divisor)", presenter: "alvaro", duration: "10 s", demo:false,
-    points: ["Slide só com o título \"MoSCoW e organização do time\""],
-    script: `Agora eu entro na parte de gestão do projeto: requisitos e organização do time.`
+    num: 9, title: "MoSCoW (divisor)", presenter: "alvaro", duration: "10 s", demo:false,
+    points: ["Slide só com o título \"MoSCoW\""],
+    script: `Agora eu entro na tabela MoSCoW, pra fechar a parte de requisitos.`
   },
   {
-    num: 8, title: "Tabela MoSCoW", presenter: "alvaro", duration: "40 s", demo:false,
+    num: 10, title: "Tabela MoSCoW", presenter: "alvaro", duration: "40 s", demo:false,
     points: [
       "Must expandido RF01–RF08: todos cumprem",
       "RF05 (persistência de alarme) e RF08 (registro de acesso) fecharam nesta última semana via banco",
@@ -384,29 +408,7 @@ Nessa última semana a gente fechou os dois que faltavam via banco: o RF05, de p
 
 E tem um requisito não funcional interessante, o RNF09, que pede recuperação de estado depois de um reinício sem perda de dados — e isso a gente cumpre tanto pro alarme quanto pro acesso.
 
-Agora o Bernardo volta pra explicar como organizamos o time.`
-  },
-
-  {
-    num: 9, title: "Organização do time — Branches / Fluxo semanal", presenter: "bernardo", duration: "50 s", demo:false,
-    points: [
-      "main limpa (só consolidação final), desenvolvimento como integração",
-      "Uma branch individual por pessoa: alvaro, bernardo, bruno, jose, marcus",
-      "Fluxo semanal: feedback do professor vira issues, uma por integrante",
-      "Bernardo integrava o trabalho de todos em desenvolvimento antes de atualizar as branches individuais",
-    ],
-    script: `Voltando a falar agora da organização do time: a gente trabalha com a branch main sempre limpa, só recebendo consolidações finais, e o desenvolvimento de verdade acontece na branch "desenvolvimento", que é onde a gente integra o trabalho de todo mundo.
-
-Cada um de nós tem a sua própria branch individual: o Álvaro, o Bruno, o José, o Marcus e eu.
-
-O nosso fluxo semanal funciona assim: a cada reunião, o feedback do professor vira issues, uma por integrante; cada um resolve na sua própria branch e abre PR pra "desenvolvimento"; depois que esse PR é aprovado e integrado, eu fico responsável por trazer esse trabalho de volta, sincronizando "desenvolvimento" de novo pra branch de cada um, antes de começar a próxima semana.`
-  },
-  {
-    num: 10, title: "Fluxo de branches (diagrama)", presenter: "bernardo", duration: "30 s", demo:false,
-    points: ["Diagrama visual do fluxo semanal descrito no slide anterior"],
-    script: `Esse diagrama resume visualmente esse fluxo que acabei de explicar: dá pra ver as cinco branches individuais correndo paralelas e persistentes — elas nunca são apagadas —, os merges de PR subindo pra "desenvolvimento", e as setas azuis tracejadas mostrando esse sync de volta pra cada branch individual depois de cada merge semanal.
-
-E, periodicamente, um merge de consolidação leva tudo isso pra main.`
+Agora o Bruno continua com as nossas perspectivas pra RP5.`
   },
 
   {
