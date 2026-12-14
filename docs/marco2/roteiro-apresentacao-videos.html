@@ -308,9 +308,7 @@ Depois o Bruno fala da nossa arquitetura: por que o sistema é orientado a event
 
 Na sequência o Marcus entra nos trade-offs dos padrões de projeto que aplicamos, como Facade, Strategy e MVC. Depois o Álvaro fala da tabela MoSCoW atualizada.
 
-Em seguida, Bruno, Marcus e Álvaro dividem as nossas perspectivas para uma eventual continuação no RP5: hospedagem, banco de dados, e autenticação.
-
-E pra fechar, o José mostra o sistema funcionando de verdade, ao vivo, antes da gente agradecer a atenção de vocês.
+E pra fechar, o José reúne as nossas perspectivas pra uma eventual continuação no RP5 — hospedagem, banco de dados e autenticação — e já aproveita pra mostrar o sistema funcionando de verdade, ao vivo, antes da gente agradecer a atenção de vocês.
 
 Vamos começar.`
   },
@@ -408,44 +406,44 @@ Nessa última semana a gente fechou os dois que faltavam via banco: o RF05, de p
 
 E tem um requisito não funcional interessante, o RNF09, que pede recuperação de estado depois de um reinício sem perda de dados — e isso a gente cumpre tanto pro alarme quanto pro acesso.
 
-Agora o Bruno continua com as nossas perspectivas pra RP5.`
+Agora o José fala das nossas perspectivas pra RP5, antes de fechar com a demonstração ao vivo.`
   },
 
   {
-    num: 11, title: "Perspectivas para RP5 (1/3)", presenter: "bruno", duration: "35 s", demo:false,
+    num: 11, title: "Perspectivas para RP5 (1/3)", presenter: "jose", duration: "35 s", demo:false,
     points: [
       "Hospedagem em nuvem: Hetzner para os processos Java + Postgres (custo); frontend estático à parte",
       "Topologia arquitetural: diagrama de implantação já pronto (nível TechLead)",
     ],
-    script: `Voltando pra parte técnica, pensando agora num RP5: a primeira coisa que a gente já deixou encaminhada é a hospedagem. A ideia é usar a Hetzner pros processos Java e o Postgres, por custo, com o frontend estático ficando à parte, num serviço mais barato ainda.
+    script: `Agora entro nas nossas perspectivas pra um eventual RP5. A primeira é sobre hospedagem: a ideia é usar a Hetzner pros processos Java e o Postgres, por custo, com o frontend estático ficando à parte, num serviço mais barato ainda.
 
 Também já temos pronta uma topologia arquitetural, um diagrama de implantação, pensado em nível de tech lead, caso a gente realmente avance pra uma hospedagem real.`
   },
   {
-    num: 12, title: "Perspectivas para RP5 (2/3)", presenter: "marcus", duration: "40 s", demo:false,
+    num: 12, title: "Perspectivas para RP5 (2/3)", presenter: "jose", duration: "40 s", demo:false,
     points: [
       "Microsserviços: não migrar agora (monolito modular confirmado); caminho seria \"monolith first\"",
       "Banco de dados: Postgres continua certo em qualquer escala plausível do domínio",
       "Única evolução técnica justificada: TimescaleDB (extensão do próprio Postgres) para o histórico",
     ],
-    script: `Sobre o banco de dados pensando no RP5: a nossa conclusão é que não vale a pena migrar pra microsserviços agora — o monolito modular se confirmou como o caminho certo, e se um dia for necessário, o caminho seria "monolith first", separar só quando doer de verdade.
+    script: `Sobre o banco de dados: a nossa conclusão é que não vale a pena migrar pra microsserviços agora — o monolito modular se confirmou como o caminho certo, e se um dia for necessário, o caminho seria "monolith first", separar só quando doer de verdade.
 
 O Postgres continua sendo a escolha certa em qualquer escala plausível pro nosso domínio. A única evolução técnica que a gente realmente justificaria seria adotar o TimescaleDB, que é uma extensão do próprio Postgres, especificamente pra melhorar a parte de histórico.`
   },
   {
-    num: 13, title: "Perspectivas para RP5 (3/3)", presenter: "alvaro", duration: "45 s", demo:false,
+    num: 13, title: "Perspectivas para RP5 (3/3)", presenter: "jose", duration: "45 s", demo:false,
     points: [
       "Autenticação/autorização: já tem RBAC por papel + autorização física (RF08)",
       "Falta centralizar a checagem de papel (hoje espalhada pelos controllers), em vez de único ponto",
       "Padrões de API: nomenclatura de erro DDD (ValidationError vs DomainError vs Invariant Violation), ainda não implementada no backend",
     ],
-    script: `Pra fechar a parte de perspectivas: sobre autenticação e autorização, hoje já temos RBAC por papel, mais uma autorização física específica, que é o nosso RF08.
+    script: `E pra fechar as perspectivas: sobre autenticação e autorização, hoje já temos RBAC por papel, mais uma autorização física específica, que é o nosso RF08.
 
 O que ainda falta, e que fica como próximo passo, é centralizar essa checagem de papel — hoje ela está espalhada pelos controllers — substituindo por um único ponto de verificação.
 
 E sobre padrões de API, a recomendação nossa é adotar uma nomenclatura de erro no estilo DDD, diferenciando ValidationError, DomainError e Invariant Violation; isso ainda não está implementado no backend, mas é uma evolução que vale a pena pro RP5.
 
-E com isso fechamos a parte de perspectivas. Agora o José mostra o sistema funcionando de verdade.`
+Com isso fechamos as perspectivas. Agora vou mostrar o sistema funcionando de verdade.`
   },
 
   {
@@ -459,9 +457,7 @@ E com isso fechamos a parte de perspectivas. Agora o José mostra o sistema func
       "Histórico/livro de turno",
       "Verificar integridade da auditoria (SHA-256)",
     ],
-    script: `Pra fechar a nossa apresentação, vou mostrar o sistema funcionando de verdade.
-
-Primeiro faço login na Central, na porta 8081, usando o segundo fator de autenticação. [fazer login com 2FA] Pronto, estamos dentro. Aqui a gente tem a supervisão em tempo real dos cinco reatores.
+    script: `Primeiro faço login na Central, na porta 8081, usando o segundo fator de autenticação. [fazer login com 2FA] Pronto, estamos dentro. Aqui a gente tem a supervisão em tempo real dos cinco reatores.
 
 Vou simular um cenário de observação: um reator subindo pra 328 graus, que já dispara um alarme de ATENÇÃO. [provocar e mostrar o alarme de atenção]
 
