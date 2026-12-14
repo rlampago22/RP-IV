@@ -308,6 +308,8 @@ Na sequência o Marcus entra nos trade-offs dos padrões de projeto que aplicamo
 
 Depois o Álvaro fala da tabela MoSCoW atualizada, e o José explica como organizamos o time e o repositório ao longo do semestre.
 
+Depois eu volto pra explicar como organizamos o time e o repositório ao longo do semestre.
+
 Em seguida, Bruno, Marcus e Álvaro dividem as nossas perspectivas para uma eventual continuação no RP5: hospedagem, banco de dados, e autenticação.
 
 E pra fechar, o José mostra o sistema funcionando de verdade, ao vivo, antes da gente agradecer a atenção de vocês.
@@ -382,25 +384,25 @@ Nessa última semana a gente fechou os dois que faltavam via banco: o RF05, de p
 
 E tem um requisito não funcional interessante, o RNF09, que pede recuperação de estado depois de um reinício sem perda de dados — e isso a gente cumpre tanto pro alarme quanto pro acesso.
 
-Agora o José fala de como organizamos o time.`
+Agora o Bernardo volta pra explicar como organizamos o time.`
   },
 
   {
-    num: 9, title: "Organização do time — Branches / Fluxo semanal", presenter: "jose", duration: "50 s", demo:false,
+    num: 9, title: "Organização do time — Branches / Fluxo semanal", presenter: "bernardo", duration: "50 s", demo:false,
     points: [
       "main limpa (só consolidação final), desenvolvimento como integração",
       "Uma branch individual por pessoa: alvaro, bernardo, bruno, jose, marcus",
       "Fluxo semanal: feedback do professor vira issues, uma por integrante",
       "Bernardo integrava o trabalho de todos em desenvolvimento antes de atualizar as branches individuais",
     ],
-    script: `Sobre a organização do time: a gente trabalha com a branch main sempre limpa, só recebendo consolidações finais, e o desenvolvimento de verdade acontece na branch "desenvolvimento", que é onde a gente integra o trabalho de todo mundo.
+    script: `Voltando a falar agora da organização do time: a gente trabalha com a branch main sempre limpa, só recebendo consolidações finais, e o desenvolvimento de verdade acontece na branch "desenvolvimento", que é onde a gente integra o trabalho de todo mundo.
 
-Cada um de nós tem a sua própria branch individual: o Álvaro, o Bernardo, o Bruno, o Marcus e eu.
+Cada um de nós tem a sua própria branch individual: o Álvaro, o Bruno, o José, o Marcus e eu.
 
-O nosso fluxo semanal funciona assim: a cada reunião, o feedback do professor vira issues, uma por integrante; cada um resolve na sua própria branch e abre PR pra "desenvolvimento"; depois que esse PR é aprovado e integrado, o Bernardo é quem fica responsável por trazer esse trabalho de volta, sincronizando "desenvolvimento" de novo pra branch de cada um, antes de começar a próxima semana.`
+O nosso fluxo semanal funciona assim: a cada reunião, o feedback do professor vira issues, uma por integrante; cada um resolve na sua própria branch e abre PR pra "desenvolvimento"; depois que esse PR é aprovado e integrado, eu fico responsável por trazer esse trabalho de volta, sincronizando "desenvolvimento" de novo pra branch de cada um, antes de começar a próxima semana.`
   },
   {
-    num: 10, title: "Fluxo de branches (diagrama)", presenter: "jose", duration: "30 s", demo:false,
+    num: 10, title: "Fluxo de branches (diagrama)", presenter: "bernardo", duration: "30 s", demo:false,
     points: ["Diagrama visual do fluxo semanal descrito no slide anterior"],
     script: `Esse diagrama resume visualmente esse fluxo que acabei de explicar: dá pra ver as cinco branches individuais correndo paralelas e persistentes — elas nunca são apagadas —, os merges de PR subindo pra "desenvolvimento", e as setas azuis tracejadas mostrando esse sync de volta pra cada branch individual depois de cada merge semanal.
 
