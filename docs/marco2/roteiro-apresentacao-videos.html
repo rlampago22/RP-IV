@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roteiro — Controle de Usina Nuclear (RP4)</title>
+<style>
+  :root{
+    --bg:#0b0d10;
+    --panel:#15181c;
+    --panel-2:#1b1f24;
+    --border:#2a2f36;
+    --text:#eef1f3;
+    --muted:#9aa4ad;
+    --red:#ef4444;
+    --red-dim:#7f1d1d;
+    --alvaro:#8b5cf6;
+    --bernardo:#38bdf8;
+    --bruno:#f59e0b;
+    --jose:#22c55e;
+    --marcus:#f472b6;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,Arial,sans-serif;
+    display:flex;
+    flex-direction:column;
+    min-height:100vh;
+  }
+  header{
+    display:flex;
+    align-items:center;
+    gap:16px;
+    padding:10px 20px;
+    background:var(--panel);
+    border-bottom:1px solid var(--border);
+    position:sticky;
+    top:0;
+    z-index:10;
+  }
+  header .brand{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    font-weight:700;
+    letter-spacing:.3px;
+    white-space:nowrap;
+  }
+  header .brand .bar{
+    width:10px;height:28px;background:var(--red);border-radius:2px;
+  }
+  header .progress{
+    flex:1;
+    display:flex;
+    gap:4px;
+    overflow-x:auto;
+  }
+  .dot{
+    flex:1 1 0;
+    min-width:14px;
+    height:10px;
+    border-radius:3px;
+    background:var(--panel-2);
+    border:1px solid var(--border);
+    cursor:pointer;
+    position:relative;
+  }
+  .dot.active{outline:2px solid #fff;outline-offset:1px;}
+  header .counter{
+    font-variant-numeric: tabular-nums;
+    color:var(--muted);
+    white-space:nowrap;
+  }
+  .presenters{
+    display:flex;
+    gap:8px;
+    padding:10px 20px;
+    background:var(--panel-2);
+    border-bottom:1px solid var(--border);
+    flex-wrap:wrap;
+  }
+  .chip{
+    display:flex;
+    align-items:center;
+    gap:7px;
+    padding:6px 12px;
+    border-radius:999px;
+    border:1px solid var(--border);
+    background:var(--panel);
+    color:var(--text);
+    font-size:13px;
+    cursor:pointer;
+    user-select:none;
+  }
+  .chip .sw{width:9px;height:9px;border-radius:50%;}
+  .chip.active{border-color:#fff;background:#222831;}
+  .chip .count{color:var(--muted);font-size:12px;}
+  main{
+    flex:1;
+    display:flex;
+    justify-content:center;
+    padding:28px 20px 10px;
+  }
+  .card{
+    width:100%;
+    max-width:980px;
+  }
+  .slide-head{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    gap:16px;
+    flex-wrap:wrap;
+    margin-bottom:6px;
+  }
+  .slide-head h1{
+    font-size:30px;
+    margin:0;
+    line-height:1.25;
+  }
+  .meta{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    flex-wrap:wrap;
+  }
+  .badge{
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    padding:6px 14px;
+    border-radius:999px;
+    font-weight:700;
+    font-size:14px;
+    color:#0b0d10;
+  }
+  .tag{
+    font-size:12px;
+    color:var(--muted);
+    border:1px solid var(--border);
+    padding:4px 10px;
+    border-radius:8px;
+  }
+  .num{
+    font-size:13px;
+    color:var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .script{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:14px;
+    padding:26px 30px;
+    font-size:21px;
+    line-height:1.6;
+    margin-top:18px;
+    white-space:pre-wrap;
+  }
+  .script b{color:#fff;}
+  .points h3{
+    margin:0 0 10px;
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:.08em;
+    color:var(--muted);
+    font-weight:700;
+  }
+  .points{
+    margin-top:16px;
+    background:var(--panel-2);
+    border:1px dashed var(--border);
+    border-radius:12px;
+    padding:14px 20px;
+  }
+  .points ul{margin:0;padding-left:20px;color:#c7ccd1;font-size:14px;line-height:1.6;}
+  .next-hint{
+    margin-top:14px;
+    color:var(--muted);
+    font-size:13px;
+  }
+  .next-hint b{color:#dfe3e6;}
+  nav.controls{
+    position:sticky;
+    bottom:0;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    padding:14px 20px;
+    background:var(--panel);
+    border-top:1px solid var(--border);
+  }
+  button.navbtn{
+    background:var(--panel-2);
+    color:var(--text);
+    border:1px solid var(--border);
+    padding:12px 22px;
+    border-radius:10px;
+    font-size:15px;
+    cursor:pointer;
+  }
+  button.navbtn:hover{border-color:#fff;}
+  button.navbtn:disabled{opacity:.35;cursor:default;}
+  button.navbtn.primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:700;}
+  .hint-keys{color:var(--muted);font-size:12px;text-align:center;}
+
+  /* Overview / index page */
+  .overview h1{font-size:28px;margin:0 0 4px;}
+  .overview .sub{color:var(--muted);margin:0 0 22px;font-size:14px;}
+  table.div-table{
+    width:100%;
+    border-collapse:collapse;
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:14px;
+    overflow:hidden;
+  }
+  table.div-table th, table.div-table td{
+    padding:12px 16px;
+    text-align:left;
+    border-bottom:1px solid var(--border);
+    font-size:14px;
+  }
+  table.div-table th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.06em;}
+  table.div-table tr:last-child td{border-bottom:none;}
+  table.div-table tr.rowlink{cursor:pointer;}
+  table.div-table tr.rowlink:hover{background:var(--panel-2);}
+  .pbadge{
+    display:inline-flex;align-items:center;gap:7px;font-weight:700;color:#fff;
+  }
+  .pbadge .sw{width:10px;height:10px;border-radius:50%;}
+  .legend-note{
+    margin-top:18px;
+    padding:14px 18px;
+    border-radius:12px;
+    background:var(--panel-2);
+    border:1px solid var(--border);
+    font-size:13px;
+    color:#c7ccd1;
+  }
+  @media (max-width:640px){
+    .slide-head h1{font-size:22px;}
+    .script{font-size:18px;padding:18px 18px;}
+    header .brand span.full{display:none;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand"><span class="bar"></span><span class="full">Controle de Usina Nuclear — Roteiro</span></div>
+  <div class="progress" id="progress"></div>
+  <div class="counter" id="counter">0 / 15</div>
+</header>
+
+<div class="presenters" id="presenters"></div>
+
+<main>
+  <div class="card" id="card"></div>
+</main>
+
+<nav class="controls">
+  <button class="navbtn" id="prevBtn">&larr; Anterior</button>
+  <div class="hint-keys">setas do teclado também funcionam &middot; <span id="modeLabel">mostrando todos os slides</span></div>
+  <button class="navbtn primary" id="nextBtn">Próximo &rarr;</button>
+</nav>
+
+<script>
+const PRESENTERS = {
+  bernardo: { name: "Bernardo Dorneles", color: "var(--bernardo)" },
+  bruno:    { name: "Bruno Rocha",       color: "var(--bruno)" },
+  jose:     { name: "José Guilherme",    color: "var(--jose)" },
+  marcus:   { name: "Marcus Querol",     color: "var(--marcus)" },
+  alvaro:   { name: "Álvaro Domingues",  color: "var(--alvaro)" },
+};
+
+// Ordem final no Canva (a demonstração foi movida pro fim, antes do Obrigado).
+// index 0 = página de abertura/índice (divisão por integrante)
+const SLIDES = [
+  { overview: true },
+
+  {
+    num: 1, title: "Abertura", presenter: "bernardo", duration: "20 s", demo:false,
+    points: ["Capa: \"Controle de Usina Nuclear\"", "Nomes dos 5 integrantes"],
+    script: `Boa noite! Somos o grupo da disciplina de Resolução de Problemas IV, e essa é a nossa entrega final: um sistema de Controle de Usina Nuclear.
+
+No grupo somos cinco: eu, Bernardo Dorneles, e também Álvaro Domingues, Bruno Rocha, José Guilherme Monteiro e Marcus Querol. Ao longo dessa apresentação cada um vai falar da parte que mais trabalhou durante o projeto.`
+  },
+  {
+    num: 2, title: "Roteiro", presenter: "bernardo", duration: "40 s", demo:false,
+    points: [
+      "1. Organização do time e do repositório",
+      "2. Arquitetura: EDA + monolito modular + hospedagem",
+      "3. Trade-offs dos padrões aplicados + banco de dados",
+      "4. Tabela MoSCoW + autenticação e API",
+      "5. Demonstração do sistema (ao vivo, por último)",
+    ],
+    script: `Antes de entrar no sistema em si, um resumo rápido do que vocês vão ver hoje.
+
+Eu mesmo já aproveito pra explicar como organizamos o time e o repositório ao longo do semestre.
+
+Depois o Bruno fala da nossa arquitetura — por que o sistema é orientado a eventos e por que a gente manteve um monolito modular em vez de partir para microsserviços — e já encerra com a perspectiva de hospedagem pra um eventual RP5.
+
+Na sequência o Marcus entra nos trade-offs dos padrões de projeto que aplicamos, como Facade, Strategy e MVC, e fecha falando da perspectiva de banco de dados. Depois o Álvaro fala da tabela MoSCoW atualizada e da perspectiva de autenticação e API.
+
+E pra fechar, o José mostra o sistema funcionando de verdade, ao vivo, antes da gente agradecer a atenção de vocês.
+
+Vamos começar.`
+  },
+
+  {
+    num: 3, title: "Organização do time — Branches / Fluxo semanal", presenter: "bernardo", duration: "50 s", demo:false,
+    points: [
+      "main limpa (só consolidação final), desenvolvimento como integração",
+      "Uma branch individual por pessoa: alvaro, bernardo, bruno, jose, marcus",
+      "Fluxo semanal: feedback do professor vira issues, uma por integrante",
+      "Bernardo integrava o trabalho de todos em desenvolvimento antes de atualizar as branches individuais",
+    ],
+    script: `Começando pela organização do time: a gente trabalha com a branch main sempre limpa, só recebendo consolidações finais, e o desenvolvimento de verdade acontece na branch "desenvolvimento", que é onde a gente integra o trabalho de todo mundo.
+
+Cada um de nós tem a sua própria branch individual: o Álvaro, o Bruno, o José, o Marcus e eu.
+
+O nosso fluxo semanal funciona assim: a cada reunião, o feedback do professor vira issues, uma por integrante; cada um resolve na sua própria branch e abre PR pra "desenvolvimento"; depois que esse PR é aprovado e integrado, eu fico responsável por trazer esse trabalho de volta, sincronizando "desenvolvimento" de novo pra branch de cada um, antes de começar a próxima semana.`
+  },
+  {
+    num: 4, title: "Fluxo de branches (diagrama)", presenter: "bernardo", duration: "30 s", demo:false,
+    points: ["Diagrama visual do fluxo semanal descrito no slide anterior"],
+    script: `Esse diagrama resume visualmente esse fluxo que acabei de explicar: dá pra ver as cinco branches individuais correndo paralelas e persistentes — elas nunca são apagadas —, os merges de PR subindo pra "desenvolvimento", e as setas azuis tracejadas mostrando esse sync de volta pra cada branch individual depois de cada merge semanal.
+
+E, periodicamente, um merge de consolidação leva tudo isso pra main.
+
+Agora o Bruno fala da nossa arquitetura.`
+  },
+
+  {
+    num: 5, title: "Arquitetura (divisor)", presenter: "bruno", duration: "10 s", demo:false,
+    points: ["Slide só com o título \"Arquitetura\""],
+    script: `Vou falar um pouco da arquitetura do nosso sistema.`
+  },
+  {
+    num: 6, title: "EDA + monolito modular", presenter: "bruno", duration: "50 s", demo:false,
+    points: [
+      "Orientado a eventos (EDA) no núcleo e na supervisão",
+      "Multicamadas na autenticação (backend)",
+      "Professor confirmou: \"monolito modular\", não microsserviços",
+      "Dois processos Java: núcleo (8080) e Central (8081)",
+      "Banco Postgres compartilhado, um schema por processo",
+    ],
+    script: `Nosso sistema é orientado a eventos — EDA — tanto no núcleo de controle dos reatores quanto na camada de supervisão. A comunicação entre os componentes não é um monte de chamadas diretas: ela passa por um barramento de eventos, o que deixa o sistema desacoplado — quem publica um evento não precisa saber quem vai consumir ele.
+
+A autenticação também ficou em camadas, separada no backend.
+
+Um ponto importante: o professor confirmou, numa das nossas avaliações, que o caminho certo aqui era um monolito modular, não migrar para microsserviços — e foi isso que a gente seguiu.
+
+Na prática, temos dois processos Java rodando: o núcleo, na porta 8080, que simula os reatores e expõe sua própria API; e a Central, na porta 8081, responsável por autenticação, papéis e segundo fator. Os dois compartilham o mesmo banco Postgres, mas cada um com seu próprio schema, pra manter as responsabilidades separadas mesmo dividindo a infraestrutura.`
+  },
+  {
+    num: 7, title: "Perspectiva: Hospedagem", presenter: "bruno", duration: "35 s", demo:false,
+    points: [
+      "Hospedagem em nuvem: Hetzner para os processos Java + Postgres (custo); frontend estático à parte",
+      "Topologia arquitetural: diagrama de implantação já pronto (nível TechLead)",
+    ],
+    script: `Já pensando num eventual RP5: a primeira coisa que a gente já deixou encaminhada é a hospedagem. A ideia é usar a Hetzner pros processos Java e o Postgres, por custo, com o frontend estático ficando à parte, num serviço mais barato ainda.
+
+Também já temos pronta uma topologia arquitetural, um diagrama de implantação, pensado em nível de tech lead, caso a gente realmente avance pra uma hospedagem real.
+
+Agora o Marcus fala dos trade-offs dos padrões aplicados.`
+  },
+
+  {
+    num: 8, title: "Trade-offs dos padrões aplicados", presenter: "marcus", duration: "60 s", demo:false,
+    points: [
+      "Facade: antes, cada caller mexia direto nas regras; agora um único ponto de entrada (AlarmeFacade, ReatorFacade)",
+      "Strategy: severidade do alarme (atenção/crítica) virou plugável, não mais hardcoded",
+      "Router/Front Controller: 682 linhas de CORS e checagem repetidos em cada rota viraram um único roteador + handlers por recurso",
+    ],
+    script: `Agora vou falar dos trade-offs dos principais padrões de projeto que aplicamos.
+
+O primeiro é o Facade. Antes, cada parte do código que precisava mexer numa regra de negócio acessava ela diretamente; hoje a gente centralizou isso: o AlarmeFacade e o ReatorFacade viraram os únicos pontos de entrada pra essa lógica, escondendo o EventBus e a persistência por trás de uma API simples.
+
+O segundo é o Strategy: a severidade do alarme, se é atenção ou crítica, virou algo plugável, configurável — antes isso estava fixo no código, e foi exatamente isso que o professor apontou numa das avaliações: todo alarme saía como crítico, sem respeitar a faixa de atenção.
+
+E o terceiro é o padrão de Router, ou Front Controller: a nossa API de estado tinha oitocentas e poucas linhas de verificação de CORS e de checagem de método repetida em cada rota; isso virou um único roteador central, com handlers separados por recurso — um pro estado, um pro cenário, um pro alarme, e assim por diante.`
+  },
+  {
+    num: 9, title: "Trade-offs dos padrões (2/2)", presenter: "marcus", duration: "45 s", demo:false,
+    points: [
+      "MVC/MVP: a tela do operador tinha 1.179 linhas misturando UI e regra, agora virou 265 linhas de UI + ControladorCentral + 6 componentes reutilizáveis",
+      "Persistência (RF05/RF08): alarme e registro de acesso agora sobrevivem a um reinício do processo, mesmo padrão já usado para histórico e auditoria",
+    ],
+    script: `Continuando nos trade-offs: aplicamos também MVC e MVP na nossa tela do operador. Ela tinha mil cento e setenta e nove linhas misturando interface e regra de negócio; isso virou duzentas e sessenta e cinco linhas de interface, mais um Controlador Central que isola a lógica de verdade, mais seis componentes visuais reutilizáveis.
+
+E, por fim, a persistência: os requisitos RF05 e RF08, de alarme e de registro de acesso, hoje sobrevivem a um reinício do processo — e usamos o mesmo padrão de repositório que a gente já tinha criado pro histórico e pra auditoria, sem reinventar a roda.`
+  },
+  {
+    num: 10, title: "Perspectiva: Banco de dados", presenter: "marcus", duration: "40 s", demo:false,
+    points: [
+      "Microsserviços: não migrar agora (monolito modular confirmado); caminho seria \"monolith first\"",
+      "Banco de dados: Postgres continua certo em qualquer escala plausível do domínio",
+      "Única evolução técnica justificada: TimescaleDB (extensão do próprio Postgres) para o histórico",
+    ],
+    script: `Já pensando num eventual RP5: a nossa conclusão é que não vale a pena migrar pra microsserviços agora — o monolito modular se confirmou como o caminho certo, e se um dia for necessário, o caminho seria "monolith first", separar só quando doer de verdade.
+
+O Postgres continua sendo a escolha certa em qualquer escala plausível pro nosso domínio. A única evolução técnica que a gente realmente justificaria seria adotar o TimescaleDB, que é uma extensão do próprio Postgres, especificamente pra melhorar a parte de histórico.
+
+Agora o Álvaro fala da tabela MoSCoW.`
+  },
+
+  {
+    num: 11, title: "MoSCoW (divisor)", presenter: "alvaro", duration: "10 s", demo:false,
+    points: ["Slide só com o título \"MoSCoW\""],
+    script: `Agora eu entro na tabela MoSCoW, pra fechar a parte de requisitos.`
+  },
+  {
+    num: 12, title: "Tabela MoSCoW", presenter: "alvaro", duration: "40 s", demo:false,
+    points: [
+      "Must expandido RF01–RF08: todos cumprem",
+      "RF05 (persistência de alarme) e RF08 (registro de acesso) fecharam nesta última semana via banco",
+      "RNF09 (recuperar estado após reinício sem perda): cumpre para alarme e acesso",
+    ],
+    script: `Nossa tabela MoSCoW está com o Must expandido, do RF01 ao RF08, e todos eles estão cumpridos.
+
+Nessa última semana a gente fechou os dois que faltavam via banco: o RF05, de persistência de alarme, e o RF08, de registro de acesso.
+
+E tem um requisito não funcional interessante, o RNF09, que pede recuperação de estado depois de um reinício sem perda de dados — e isso a gente cumpre tanto pro alarme quanto pro acesso.`
+  },
+  {
+    num: 13, title: "Perspectiva: Autenticação e API", presenter: "alvaro", duration: "45 s", demo:false,
+    points: [
+      "Autenticação/autorização: já tem RBAC por papel + autorização física (RF08)",
+      "Falta centralizar a checagem de papel (hoje espalhada pelos controllers), em vez de único ponto",
+      "Padrões de API: nomenclatura de erro DDD (ValidationError vs DomainError vs Invariant Violation), ainda não implementada no backend",
+    ],
+    script: `Já pensando num eventual RP5: sobre autenticação e autorização, hoje já temos RBAC por papel, mais uma autorização física específica, que é o nosso RF08.
+
+O que ainda falta, e que fica como próximo passo, é centralizar essa checagem de papel — hoje ela está espalhada pelos controllers — substituindo por um único ponto de verificação.
+
+E sobre padrões de API, a recomendação nossa é adotar uma nomenclatura de erro no estilo DDD, diferenciando ValidationError, DomainError e Invariant Violation; isso ainda não está implementado no backend, mas é uma evolução que vale a pena pro RP5.
+
+Agora o José mostra o sistema funcionando de verdade.`
+  },
+
+  {
+    num: 14, title: "Demonstração do sistema", presenter: "jose", duration: "3–4 min", demo:true,
+    points: [
+      "Login na Central (8081) com 2º fator",
+      "Supervisão em tempo real dos 5 reatores",
+      "Cenário de observação (328°C) → alarme ATENÇÃO",
+      "Reconhecer e resolver um alarme CRÍTICA (372°C)",
+      "Desativar um reator (rename de \"Retirar\", aprovado em 07/12)",
+      "Histórico/livro de turno",
+      "Verificar integridade da auditoria (SHA-256)",
+    ],
+    script: `Primeiro faço login na Central, na porta 8081, usando o segundo fator de autenticação. [fazer login com 2FA] Pronto, estamos dentro. Aqui a gente tem a supervisão em tempo real dos cinco reatores.
+
+Vou simular um cenário de observação: um reator subindo pra 328 graus, que já dispara um alarme de ATENÇÃO. [provocar e mostrar o alarme de atenção]
+
+Agora vou levar outro reator a uma condição crítica, 372 graus, reconhecer esse alarme CRÍTICA e mostrar como o operador resolve isso. [reconhecer e resolver o alarme]
+
+Por fim, uma novidade dessa semana: a gente renomeou a ação de "Retirar" reator pra "Desativar", que é o nome que realmente reflete o que ela faz — foi aprovado pelo professor no dia 7 de dezembro. Vou desativar um reator aqui [desativar reator] e mostrar que ele some da simulação sem apagar o histórico — fica tudo registrado no livro de turno.
+
+E pra fechar, vou abrir a auditoria e mostrar que a gente verifica a integridade desse log com SHA-256, garantindo que nada foi alterado.`
+  },
+
+  {
+    num: 15, title: "Obrigado pela atenção!", presenter: "jose", duration: "10 s", demo:false,
+    points: ["Slide de encerramento"],
+    script: `Com isso encerramos a nossa apresentação. Muito obrigado pela atenção!`
+  },
+];
+
+let current = 0;
+let filterPresenter = null; // null = mostra todos
+
+function visibleIndices(){
+  if(!filterPresenter) return SLIDES.map((_,i)=>i);
+  const idxs = [0];
+  SLIDES.forEach((s,i)=>{ if(i>0 && s.presenter===filterPresenter) idxs.push(i); });
+  return idxs;
+}
+
+function renderPresenters(){
+  const el = document.getElementById('presenters');
+  el.innerHTML = '';
+  const allChip = document.createElement('div');
+  allChip.className = 'chip' + (filterPresenter===null ? ' active' : '');
+  allChip.innerHTML = `<span class="sw" style="background:#fff"></span> Ensaio geral (todos) <span class="count">15</span>`;
+  allChip.onclick = ()=>{ filterPresenter=null; current=0; render(); };
+  el.appendChild(allChip);
+
+  Object.entries(PRESENTERS).forEach(([key,p])=>{
+    const count = SLIDES.filter(s=>s.presenter===key).length;
+    const chip = document.createElement('div');
+    chip.className = 'chip' + (filterPresenter===key ? ' active' : '');
+    chip.innerHTML = `<span class="sw" style="background:${p.color}"></span> ${p.name} <span class="count">${count} slide${count>1?'s':''}</span>`;
+    chip.onclick = ()=>{
+      filterPresenter = key;
+      const firstIdx = SLIDES.findIndex(s=>s.presenter===key);
+      current = firstIdx > -1 ? firstIdx : 0;
+      render();
+    };
+    el.appendChild(chip);
+  });
+}
+
+function renderProgress(){
+  const el = document.getElementById('progress');
+  el.innerHTML = '';
+  SLIDES.forEach((s,i)=>{
+    if(i===0) return;
+    const d = document.createElement('div');
+    d.className = 'dot' + (i===current ? ' active' : '');
+    d.style.background = PRESENTERS[s.presenter].color;
+    d.title = `${s.num}. ${s.title} — ${PRESENTERS[s.presenter].name}`;
+    d.onclick = ()=>{ current=i; render(); };
+    el.appendChild(d);
+  });
+  document.getElementById('counter').textContent = current===0 ? 'Índice' : `${SLIDES[current].num} / 15`;
+}
+
+function overviewCard(){
+  let rows = '';
+  SLIDES.forEach((s,i)=>{
+    if(i===0) return;
+    const p = PRESENTERS[s.presenter];
+    rows += `<tr class="rowlink" data-idx="${i}">
+      <td>${s.num}</td>
+      <td>${s.title}${s.demo ? ' <span class="tag">demo ao vivo</span>' : ''}</td>
+      <td><span class="pbadge"><span class="sw" style="background:${p.color}"></span>${p.name}</span></td>
+      <td>${s.duration}</td>
+    </tr>`;
+  });
+  return `
+    <div class="overview">
+      <h1>Roteiro de apresentação — vídeos individuais</h1>
+      <p class="sub">Controle de Usina Nuclear · Resolução de Problemas IV · divisão dos 15 slides por integrante</p>
+      <table class="div-table">
+        <thead><tr><th>#</th><th>Slide</th><th>Quem fala</th><th>Tempo</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+      <div class="legend-note">
+        Clique num integrante acima (barra de chips) pra pular direto pro início da parte dele, ou clique
+        numa linha da tabela pra ir direto a um slide. As setas do teclado (ou os botões no rodapé) avançam
+        e voltam. O Bernardo abre a apresentação (slides 1-2, só fala, sem demo) e o José fecha com a
+        demonstração ao vivo do sistema, logo antes do agradecimento. Cada slide traz a fala completa,
+        com o domínio técnico do assunto — o slide é só apoio visual, quem carrega o conteúdo é a fala.
+      </div>
+    </div>
+  `;
+}
+
+function slideCard(s){
+  const p = PRESENTERS[s.presenter];
+  const next = SLIDES[current+1];
+  return `
+    <div class="slide-head">
+      <h1>${s.title}</h1>
+      <div class="meta">
+        <span class="num">Slide ${s.num} / 15</span>
+        <span class="badge" style="background:${p.color}">${p.name}</span>
+        <span class="tag">${s.duration}</span>
+        ${s.demo ? '<span class="tag" style="border-color:var(--red);color:#fca5a5;">demonstração ao vivo</span>' : ''}
+      </div>
+    </div>
+    <div class="script">${s.script.replace(/\[([^\]]+)\]/g,'<b>[$1]</b>')}</div>
+    <div class="points">
+      <h3>No slide</h3>
+      <ul>${s.points.map(pt=>`<li>${pt}</li>`).join('')}</ul>
+    </div>
+    ${next ? `<div class="next-hint">Próximo: <b>${next.overview ? 'Índice' : next.num + '. ' + next.title}</b>${(!next.overview && next.presenter!==s.presenter) ? ` — passa a palavra pra <b>${PRESENTERS[next.presenter].name}</b>` : ''}</div>` : ''}
+  `;
+}
+
+function render(){
+  const card = document.getElementById('card');
+  const s = SLIDES[current];
+  card.innerHTML = s.overview ? overviewCard() : slideCard(s);
+  if(s.overview){
+    card.querySelectorAll('tr.rowlink').forEach(row=>{
+      row.addEventListener('click', ()=>{ current = parseInt(row.dataset.idx,10); render(); });
+    });
+  }
+  renderPresenters();
+  renderProgress();
+  document.getElementById('modeLabel').textContent = filterPresenter
+    ? `modo individual: ${PRESENTERS[filterPresenter].name}`
+    : 'mostrando todos os slides';
+
+  const idxs = visibleIndices();
+  const pos = idxs.indexOf(current);
+  document.getElementById('prevBtn').disabled = pos<=0;
+  document.getElementById('nextBtn').disabled = pos>=idxs.length-1 || pos===-1;
+
+  try{ localStorage.setItem('roteiro_rp4_current', String(current)); }catch(e){}
+  window.scrollTo(0,0);
+}
+
+function goPrev(){
+  const idxs = visibleIndices();
+  const pos = idxs.indexOf(current);
+  if(pos>0){ current = idxs[pos-1]; render(); }
+}
+function goNext(){
+  const idxs = visibleIndices();
+  const pos = idxs.indexOf(current);
+  if(pos>-1 && pos<idxs.length-1){ current = idxs[pos+1]; render(); }
+}
+
+document.getElementById('prevBtn').onclick = goPrev;
+document.getElementById('nextBtn').onclick = goNext;
+document.addEventListener('keydown', (e)=>{
+  if(e.key==='ArrowRight' || e.key===' ') { e.preventDefault(); goNext(); }
+  if(e.key==='ArrowLeft') { e.preventDefault(); goPrev(); }
+});
+
+try{
+  const saved = localStorage.getItem('roteiro_rp4_current');
+  if(saved !== null) current = Math.min(parseInt(saved,10)||0, SLIDES.length-1);
+}catch(e){}
+
+render();
+</script>
+</body>
+</html>

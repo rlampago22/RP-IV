@@ -1,11 +1,65 @@
-﻿# Ignore
+# Local AI context (nao versionar)
+ai/
+
+# Cursor local (credenciais / MCP machine-specific)
+.cursor/mcp.json
+
+# Astah / lixo local na raiz
+/EntityStore
+*.asta.bak
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+frontend/.env.local
+frontend/.playwright-cli/
+
+# Artefatos locais de geração/QA (não versionar)
+/output/
+/tools/
+
+# Editor
 .vscode/
 .idea/
 *.iml
+
+# Build Java
 *.class
 *.jar
+*.war
 target/
+build/
+out/
+backend/data/
+mvp/**/*.class
+
+# Backend (H2 local, nao versionar banco)
+backend/data/
+
+# Claude Code local (preview/launch config da maquina)
+.claude/
+
+# Logs / temp
 *.log
+*.lock
+*.bak
+*.swp
+*.swo
+/tmp/
+mvp/dados/*.log
+mvp/dados/*.txt
+mvp/dados/*.csv
+
+# OS
 .DS_Store
 Thumbs.db
-ai/
+
+# Env
+.env
+.env.*
+!.env.example
+
+# Manter PDF consolidado da entrega versionado
+docs/marco1/*.pdf
+!docs/marco1/ENTREGA-MARCO1.pdf
