@@ -1,13 +1,12 @@
-# RP-IV — Sistema de Controle de Usina Nuclear
 
-[![Arquitetura](https://img.shields.io/badge/Architecture-EDA%20(Event%20Driven)-blue.svg)](docs/marco1/04-arquitetura-eda.md)
+[![Arquitetura](https://img.shields.io/badge/Architecture-EDA%20(Event%20Driven)-blue.svg)](docs/wiki/Arquitetura-EDA.md)
 [![UI](https://img.shields.io/badge/UI-Opção%20A%20SCADA%20escuro-0B0F19.svg)](docs/ui/direcao-opcao-a.md)
 [![Unipampa](https://img.shields.io/badge/Unipampa-Engenharia%20de%20Software-red.svg)](https://unipampa.edu.br/alegrete/)
 
 Repositório da disciplina **AL0343 — Resolução de Problemas IV** (UNIPAMPA Alegrete).  
 Continuidade do projeto de **Análise e Projeto de Software (APS)** — Central de Supervisão do Reator.
 
-> Trabalho ativo em [`desenvolvimento`](https://github.com/rlampago22/RP-IV/tree/desenvolvimento). A `main` fica limpa até a consolidação final.
+> Entrega final consolidada na `main`. Histórico de desenvolvimento em [`desenvolvimento`](https://github.com/rlampago22/RP-IV/tree/desenvolvimento).
 
 ---
 
@@ -36,7 +35,8 @@ RP-IV/
 ├── docs/                     # Engenharia, plano, UI, semanas
 │   ├── DOCUMENTACAO_DE_ENGENHARIA.md
 │   ├── PLANEJAMENTO_DESENVOLVIMENTO.md
-│   ├── marco1/               # Artefatos Marco 1 (rascunho → entrega 05/10)
+│   ├── marco1/               # Entrega Marco 1 (histórico, 05/10)
+│   ├── marco2/               # Entrega final RP4 (Marco 2)
 │   ├── mvp/                  # Spec + checklist aceite Must
 │   ├── ui/                   # Idealização / Opção A / protótipos
 │   ├── implementacao/        # Rastreabilidade do que já roda
@@ -148,7 +148,7 @@ Login (RF07) → T05 Cenário Crítico → EventBus → T01 Overview (núcleo CR
              → UC04 RegistroAcesso (RF08) quando demonstrar área restrita
 ```
 
-Priorização MoSCoW: [`docs/marco1/02-priorizacao-moscow.md`](docs/marco1/02-priorizacao-moscow.md)
+Priorização MoSCoW: [`docs/mvp/especificacao-rf-rnf-moscow-mvp.md`](docs/mvp/especificacao-rf-rnf-moscow-mvp.md)
 
 ---
 
